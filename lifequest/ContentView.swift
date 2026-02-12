@@ -1,24 +1,9 @@
-//
-//  ContentView.swift
-//  lifequest
-//
-//  Created by jackie on 2026/1/22.
-//
-
+// MARK: - ContentView.swift
 import SwiftUI
+import SwiftData
 
 struct ContentView: View {
     var body: some View {
-        VStack {
-            Image(systemName: "globe")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Hello, world!")
-        }
-        .padding()
+        LoginView()
     }
-}
-
-#Preview {
-    ContentView()
 }
