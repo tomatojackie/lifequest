@@ -8,6 +8,8 @@ struct TarotResultView: View {
     // MARK: - Dependencies
     
     @Environment(AppFlowController.self) private var flowController
+    @Environment(\.modelContext) private var modelContext
+    @Query private var userProgresses: [UserProgress]
     
     // MARK: - Properties
     
@@ -17,6 +19,61 @@ struct TarotResultView: View {
     }
     
     @State private var isAppearing = false
+    
+    // MARK: - Private Methods
+    
+    private func acceptChallenge() {
+        guard let task = task else {
+            flowController.goToMainHub()
+            return
+        }
+        
+        // 1. 获取或创建 UserProgress
+        let progress: UserProgress
+        if let existing = userProgresses.first {
+            progress = existing
+        } else {
+            progress = UserProgress()
+            modelContext.insert(progress)
+        }
+        
+        // 2. 生成主要任务
+        let mainTask = ActiveTask(
+            title: task.title,
+            taskDescription: task.description,
+            xpReward: task.xp,
+            sourceTarotTaskID: task.id
+        )
+        mainTask.userProgress = progress
+        modelContext.insert(mainTask)
+        
+        // 3. 生成衍生任务 (Reflection)
+        let reflectionTask = ActiveTask(
+            title: "反思: \(task.title)",
+            taskDescription: "记录完成 \(task.title) 后的感想与收获。",
+            xpReward: max(10, task.xp / 2),
+            sourceTarotTaskID: task.id
+        )
+        reflectionTask.userProgress = progress
+        modelContext.insert(reflectionTask)
+        
+        // 4. 生成衍生任务 (Preparation - 50% 概率)
+        if Bool.random() {
+            let prepTask = ActiveTask(
+                title: "准备: \(task.title)",
+                taskDescription: "为 \(task.title) 做好必要的准备工作。",
+                xpReward: max(5, task.xp / 5),
+                sourceTarotTaskID: task.id
+            )
+            prepTask.userProgress = progress
+            modelContext.insert(prepTask)
+        }
+        
+        print("TarotResultView: 已生成 ActiveTasks 并保存")
+        
+        // 5. 跳转
+        flowController.goToMainHub()
+    }
     
     // MARK: - Body
     
@@ -93,7 +150,7 @@ struct TarotResultView: View {
                     
                     // 返回按钮
                     Button(action: {
-                        flowController.goToMainHub()
+                        acceptChallenge()
                     }) {
                         Text("Accept Challenge")
                             .font(.headline)

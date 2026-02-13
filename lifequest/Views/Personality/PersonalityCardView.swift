@@ -116,31 +116,38 @@ struct ScaleButtonStyle: ButtonStyle {
     }
 }
 
-#Preview {
+struct PersonalityCardPreviewWrapper: View {
     @Namespace var ns
-    HStack {
-        PersonalityCardView(
-            title: "铁血教官",
-            subtitle: "COACH",
-            description: "纪律 · 行动 · 征服",
-            colorTheme: .red,
-            iconName: "flame.fill",
-            isSelected: true,
-            namespace: ns,
-            action: {}
-        )
-        
-        PersonalityCardView(
-            title: "避世诗人",
-            subtitle: "POET",
-            description: "浪漫 · 灵感 · 自由",
-            colorTheme: .purple,
-            iconName: "wind",
-            isSelected: false,
-            namespace: ns,
-            action: {}
-        )
+    
+    var body: some View {
+        HStack {
+            PersonalityCardView(
+                title: "铁血教官",
+                subtitle: "COACH",
+                description: "纪律 · 行动 · 征服",
+                colorTheme: .red,
+                iconName: "flame.fill",
+                isSelected: true,
+                namespace: ns,
+                action: {}
+            )
+            
+            PersonalityCardView(
+                title: "避世诗人",
+                subtitle: "POET",
+                description: "浪漫 · 灵感 · 自由",
+                colorTheme: .purple,
+                iconName: "wind",
+                isSelected: false,
+                namespace: ns,
+                action: {}
+            )
+        }
+        .padding()
+        .background(Color.black)
     }
-    .padding()
-    .background(Color.black)
+}
+
+#Preview {
+    PersonalityCardPreviewWrapper()
 }

@@ -8,6 +8,11 @@ struct MainHubView: View {
     
     @Environment(AppFlowController.self) private var flowController
     
+    // MARK: - State
+    
+    @State private var showAchievements = false
+    @State private var showTasks = false
+    
     // MARK: - Body
     
     var body: some View {
@@ -58,14 +63,22 @@ struct MainHubView: View {
                         flowController.goToTarotDraw()
                     }
                     
-                    // 2. 查看成就
+                    // 2. 当前任务
+                    MainHubButton(
+                        title: "当前任务",
+                        icon: "checklist",
+                        style: .secondary
+                    ) {
+                        showTasks = true
+                    }
+                    
+                    // 3. 查看成就
                     MainHubButton(
                         title: "查看成就",
                         icon: "trophy.fill",
                         style: .secondary
                     ) {
-                        // TODO: 跳转成就页
-                        print("Open Achievements")
+                        showAchievements = true
                     }
                     
                     // 3. 环境状态
@@ -91,6 +104,12 @@ struct MainHubView: View {
                 .padding(.horizontal)
                 .padding(.bottom, 20)
             }
+        }
+        .sheet(isPresented: $showAchievements) {
+            AchievementView()
+        }
+        .sheet(isPresented: $showTasks) {
+            ActiveTaskListView()
         }
     }
 }
