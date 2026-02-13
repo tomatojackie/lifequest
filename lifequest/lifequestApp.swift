@@ -21,9 +21,32 @@ struct LifeQuestApp: App {
         }
     }()
 
+    // 使用 State 保持 AppFlowController 的生命周期
+    // 注意：AppFlowController 需要 ModelContext，但在这里我们还无法直接从 Environment 获取
+    // 因此我们将在 RootView 的包装层中创建它，或者延迟初始化
+    // 更好的方式是让 RootView 负责 FlowController 的注入，或者在 App 层手动创建
+    // 鉴于 SwiftData 的 ModelContainer 在这里初始化，我们可以手动创建 FlowController
+    
+    @State private var flowController: AppFlowController?
+
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            // 使用 Group 包裹以处理 flowController 的可选性
+            Group {
+                if let controller = flowController {
+                    RootView()
+                        .environment(controller)
+                } else {
+                    // 临时的启动画面，直到 FlowController 初始化完成
+                    Color.black.ignoresSafeArea()
+                        .onAppear {
+                            // 在 View 出现时初始化 FlowController
+                            // 注意：我们需要确保 ModelContainer 已经就绪
+                            let context = sharedModelContainer.mainContext
+                            flowController = AppFlowController(modelContext: context)
+                        }
+                }
+            }
         }
         .modelContainer(sharedModelContainer)
     }

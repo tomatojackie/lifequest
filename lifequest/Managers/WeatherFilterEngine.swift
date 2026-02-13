@@ -101,17 +101,7 @@ struct WeatherFilterEngine {
         }
     }
 
-    /// 计算任务权重 (Legacy support for TaskItem)
-    /// - Parameters:
-    ///   - tasks: 原始任务列表
-    ///   - context: 环境上下文
-    /// - Returns: 带权重的任务列表 (任务, 权重)
-    func calculateWeights(for tasks: [TaskItem], context: EnvironmentContext) -> [(task: TaskItem, weight: Double)] {
-        // 明确调用泛型版本，避免递归
-        let genericResult: [(task: TaskItem, weight: Double)] = calculateWeights(for: tasks as [TaskItem], context: context)
-        return genericResult
-    }
-    
+
     /// 加权随机选择
     /// - Parameters:
     ///   - weightedTasks: 带权重的任务列表

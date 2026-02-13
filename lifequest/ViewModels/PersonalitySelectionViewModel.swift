@@ -13,19 +13,17 @@ final class PersonalitySelectionViewModel {
     var errorMessage: String = ""
     var isErrorPresented: Bool = false
     
-    /// 导航到主游戏
-    var navigateToMainGame: Bool = false
-    
     /// 保存选择并进入游戏
     /// - Parameters:
     ///   - personality: 选中的性格 ("coach" 或 "poet")
     ///   - context: SwiftData 上下文
     ///   - appleUserId: 当前用户的 Apple ID（用于查找用户）
-    func selectPersonality(_ personality: String, context: ModelContext, appleUserId: String?) {
+    /// - Returns: 是否成功保存
+    func selectPersonality(_ personality: String, context: ModelContext, appleUserId: String?) async -> Bool {
         guard let userId = appleUserId else {
             self.errorMessage = "未找到用户信息"
             self.isErrorPresented = true
-            return
+            return false
         }
         
         self.selectedPersonality = personality
@@ -42,17 +40,17 @@ final class PersonalitySelectionViewModel {
                 try context.save()
                 
                 // 延迟跳转，让用户看到选中动画
-                Task {
-                    try? await Task.sleep(nanoseconds: 500_000_000) // 0.5秒
-                    self.navigateToMainGame = true
-                }
+                try? await Task.sleep(nanoseconds: 500_000_000) // 0.5秒
+                return true
             } else {
                 self.errorMessage = "用户数据不存在"
                 self.isErrorPresented = true
+                return false
             }
         } catch {
             self.errorMessage = "保存失败: \(error.localizedDescription)"
             self.isErrorPresented = true
+            return false
         }
     }
 }

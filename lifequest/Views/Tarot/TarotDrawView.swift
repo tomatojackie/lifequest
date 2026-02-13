@@ -1,5 +1,6 @@
 // MARK: - TarotDrawView.swift
 import SwiftUI
+import SwiftData
 
 /// 塔罗牌抽取视图
 /// 核心交互界面：抽牌、洗牌、翻牌
@@ -8,6 +9,7 @@ struct TarotDrawView: View {
     
     @State private var deckEngine = TarotDeckEngine()
     @StateObject private var coordinator = TarotAnimationCoordinator()
+    @Environment(AppFlowController.self) private var flowController
     
     // 使用 ContextMonitor (单例)
     private var contextMonitor = ContextMonitor.shared
@@ -43,9 +45,9 @@ struct TarotDrawView: View {
                         .padding(.top, 50)
                 } else if case .revealing = coordinator.phase {
                     Text("Fate Revealed")
-                        .font(.system(size: 24, weight: .bold, design: .serif))
-                        .foregroundColor(.yellow.opacity(0.8))
-                        .transition(.opacity)
+                        .font(.system(size: 28, weight: .bold, design: .serif))
+                        .foregroundColor(.white)
+                        .transition(.move(edge: .top).combined(with: .opacity))
                         .padding(.top, 50)
                 }
                 
@@ -54,38 +56,36 @@ struct TarotDrawView: View {
                 // 卡牌区域
                 ZStack {
                     if coordinator.phase == .idle {
-                        // 初始状态：卡组在底部
-                        Button(action: startDrawing) {
-                            VStack(spacing: 12) {
-                                Image(systemName: "suit.spade.fill")
-                                    .font(.system(size: 40))
-                                    .foregroundColor(.white)
-                                
-                                Text("TAP TO START")
-                                    .font(.system(size: 14, weight: .bold, design: .monospaced))
-                                    .tracking(2)
-                                    .foregroundColor(.white.opacity(0.8))
+                        // 初始状态：显示牌堆背面
+                        TarotCardBackView()
+                            .frame(width: 180, height: 300)
+                            .shadow(color: .black.opacity(0.5), radius: 10, x: 0, y: 5)
+                            .onTapGesture {
+                                startDrawing()
                             }
-                            .padding(40)
-                            .background(
-                                Circle()
-                                    .strokeBorder(Color.white.opacity(0.2), lineWidth: 1)
-                                    .background(Circle().fill(Color.white.opacity(0.05)))
-                            )
-                        }
+                        
+                        Text("Tap Deck to Draw")
+                            .font(.caption)
+                            .foregroundColor(.white.opacity(0.6))
+                            .padding(.top, 320)
                     } else {
-                        // 抽卡过程
+                        // 抽卡动画区域
                         cardsLayer
                     }
                 }
-                .frame(height: 450)
+                .frame(maxHeight: .infinity)
                 
                 Spacer()
                 
-                // 底部控制 (仅在翻牌后显示重置)
+                // 底部控制 (仅在翻牌后显示查看结果)
                 if case .revealing = coordinator.phase {
-                    Button("Accept Fate") {
-                        coordinator.reset()
+                    Button("View Destiny") {
+                        if let selectedID = coordinator.selectedCardID,
+                           let task = drawnTasks.first(where: { $0.id == selectedID }) {
+                            // 保存选中任务并跳转
+                            flowController.lastDrawnTarotTask = task
+                            flowController.goToTarotResult()
+                        }
                     }
                     .font(.system(size: 16, weight: .bold, design: .monospaced))
                     .foregroundColor(.black)
@@ -195,8 +195,32 @@ struct TarotDrawView: View {
     }
 }
 
+/// 简单的卡背占位符 (用于初始状态)
+private struct TarotCardBackView: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: 12)
+            .fill(
+                LinearGradient(
+                    colors: [Color(hex: "1A0B2E"), Color.purple.opacity(0.3)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(Color.white.opacity(0.2), lineWidth: 1)
+            )
+            .overlay(
+                Image(systemName: "sparkles")
+                    .font(.largeTitle)
+                    .foregroundColor(.white.opacity(0.3))
+            )
+    }
+}
+
 // MARK: - Preview
 
 #Preview {
     TarotDrawView()
+        .environment(AppFlowController(modelContext: try! ModelContainer(for: UserProfile.self).mainContext))
 }

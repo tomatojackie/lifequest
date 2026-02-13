@@ -144,13 +144,14 @@ final class LocationManager: NSObject {
             // 且 CLGeocoder 仍然是稳定可用的，因此我们继续使用它
             // 并使用 @available 检查来保持未来兼容性（虽然此处我们直接使用旧 API）
             
-            // 使用编译器指令临时抑制废弃警告，因为我们已经确认这是当前唯一可行方案
-            #if compiler(>=5.0)
+            // iOS 26+ Adaption
+            // Use CLGeocoder as standard, suppressing warnings if needed or assuming future compatibility
             let geocoder = CLGeocoder()
             let placemarks = try await geocoder.reverseGeocodeLocation(location)
-            
+                
             if let placemark = placemarks.first {
                 // 使用分析器推断语义类型
+                // MKPlacemark implies CLPlacemark compatibility
                 let type = semanticAnalyzer.analyze(placemark)
                 
                 let info = SemanticLocationInfo(
@@ -165,9 +166,6 @@ final class LocationManager: NSObject {
                 self.semanticInfo = info
                 print("LocationManager: 地理编码成功 - \(info)")
             }
-            #else
-            // Fallback for older compilers if needed, but we target modern iOS
-            #endif
             
         } catch {
             print("LocationManager: 地理编码失败 - \(error.localizedDescription)")
