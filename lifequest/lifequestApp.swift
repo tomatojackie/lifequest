@@ -14,7 +14,8 @@ struct LifeQuestApp: App {
             XPTransaction.self,
             PlayerTitle.self,
             TitleHistoryRecord.self,
-            MilestoneRecord.self
+            MilestoneRecord.self,
+            LifeStoryRecord.self
         ])
         
         // 使用自定义配置名称 "LifeQuest_v3" 以强制创建新数据库，避免开发过程中的 Schema 冲突

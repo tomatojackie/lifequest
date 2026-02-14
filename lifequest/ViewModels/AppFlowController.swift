@@ -95,4 +95,13 @@ final class AppFlowController {
             self.currentPhase = .tarotResult
         }
     }
+    
+    /// 重置塔罗流程 (用于拒绝任务后重新抽取)
+    func resetTarotFlow() {
+        lastDrawnTarotTask = nil
+        // 重新进入抽卡页
+        withAnimation {
+            self.currentPhase = .tarotDraw
+        }
+    }
 }

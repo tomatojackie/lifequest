@@ -99,24 +99,14 @@ struct TarotTask: Identifiable, Hashable, TaskWeightable {
             baseWeight: 1.0
         ),
         TarotTask(
-            title: "Code Refactoring",
-            description: "Clean up a legacy module.",
-            xp: 150,
-            difficulty: 3,
+            title: "Music Immersion",
+            description: "Listen to a full album without interruptions.",
+            xp: 60,
+            difficulty: 1,
             sceneType: .indoor,
-            tarotSymbol: "Eight of Pentacles",
-            arcanaType: .minor,
-            baseWeight: 1.0
-        ),
-        TarotTask(
-            title: "Storm Chase",
-            description: "Safely observe a storm (if safe).",
-            xp: 200,
-            difficulty: 4,
-            sceneType: .outdoor,
-            tarotSymbol: "The Tower",
+            tarotSymbol: "The Star",
             arcanaType: .major,
-            baseWeight: 0.5
+            baseWeight: 1.0
         )
     ]
 }

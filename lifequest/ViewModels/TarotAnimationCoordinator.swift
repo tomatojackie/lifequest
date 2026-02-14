@@ -22,6 +22,7 @@ final class TarotAnimationCoordinator: ObservableObject {
     @Published var phase: Phase = .idle
     @Published var selectedCardID: UUID?
     @Published var otherCardsOpacity: Double = 1.0
+    @Published var shuffleTick: Int = 0 // 用于驱动洗牌动画的刷新
     
     // MARK: - Methods
     
@@ -34,10 +35,23 @@ final class TarotAnimationCoordinator: ObservableObject {
             phase = .shuffling
         }
         
-        // 2. 延迟后进入交互
+        // 2. 模拟洗牌动画 (多次震动)
         Task {
-            // 模拟洗牌时间
-            try? await Task.sleep(nanoseconds: 1_500_000_000) // 1.5s
+            // 震动 5 次
+            for _ in 0..<5 {
+                try? await Task.sleep(nanoseconds: 200_000_000) // 0.2s
+                await MainActor.run {
+                    withAnimation(.easeInOut(duration: 0.15)) {
+                        self.shuffleTick += 1
+                    }
+                    // 轻微触感
+                    let generator = UIImpactFeedbackGenerator(style: .soft)
+                    generator.impactOccurred()
+                }
+            }
+            
+            // 等待最后一次动画完成
+            try? await Task.sleep(nanoseconds: 200_000_000)
             
             await MainActor.run {
                 // 触发 Haptic 提示准备就绪
@@ -46,6 +60,7 @@ final class TarotAnimationCoordinator: ObservableObject {
                 
                 withAnimation(.spring()) {
                     phase = .readyToSelect
+                    shuffleTick = 0 // 重置
                 }
             }
         }
@@ -68,13 +83,26 @@ final class TarotAnimationCoordinator: ObservableObject {
             otherCardsOpacity = 0.0
         }
         
-        // 延迟控制翻牌顺序 -> 完成
+        // 移除自动跳转 -> 等待用户再次点击翻回
+        /*
         Task {
             try? await Task.sleep(nanoseconds: 1_200_000_000)
             await MainActor.run {
                 withAnimation {
                     phase = .completed
                 }
+            }
+        }
+        */
+    }
+    
+    /// 完成翻牌 (用户手动触发 - 返回选择状态)
+    func returnToSelection() {
+        if case .revealing = phase {
+            withAnimation {
+                phase = .readyToSelect
+                selectedCardID = nil
+                otherCardsOpacity = 1.0
             }
         }
     }

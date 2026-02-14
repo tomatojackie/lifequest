@@ -22,6 +22,29 @@ struct TarotResultView: View {
     
     // MARK: - Private Methods
     
+    private var canReject: Bool {
+        guard let progress = userProgresses.first else { return true }
+        guard let lastRejection = progress.lastTarotRejectionDate else { return true }
+        return !Calendar.current.isDateInToday(lastRejection)
+    }
+    
+    private func rejectChallenge() {
+        guard canReject else { return }
+        
+        // 1. 更新拒绝记录
+        if let progress = userProgresses.first {
+            progress.lastTarotRejectionDate = Date()
+        } else {
+            let progress = UserProgress()
+            progress.lastTarotRejectionDate = Date()
+            modelContext.insert(progress)
+        }
+        
+        // 2. 重置流程并返回 (这里简化为返回主页，实际可能需要通知 FlowController 重置)
+        // 假设 FlowController 有 resetTarot() 方法，或者直接返回让用户重新进
+        flowController.resetTarotFlow() // 需在 FlowController 实现或模拟
+    }
+
     private func acceptChallenge() {
         guard let task = task else {
             flowController.goToMainHub()
@@ -149,17 +172,48 @@ struct TarotResultView: View {
                     Spacer()
                     
                     // 返回按钮
-                    Button(action: {
-                        acceptChallenge()
-                    }) {
-                        Text("Accept Challenge")
-                            .font(.headline)
-                            .fontWeight(.bold)
-                            .foregroundStyle(.black)
+                    VStack(spacing: 16) {
+                        Button(action: {
+                            acceptChallenge()
+                        }) {
+                            Text("Accept Challenge")
+                                .font(.headline)
+                                .fontWeight(.bold)
+                                .foregroundStyle(.black)
+                                .frame(maxWidth: .infinity)
+                                .padding()
+                                .background(Color.white)
+                                .cornerRadius(12)
+                        }
+                        
+                        // 拒绝按钮 (总是显示，但根据限额状态变化)
+                        Button(action: {
+                            if canReject {
+                                rejectChallenge()
+                            }
+                        }) {
+                            HStack {
+                                Text(canReject ? "Reject & Redraw" : "Daily Limit Reached")
+                                    .font(.subheadline)
+                                    .fontWeight(.semibold)
+                                    .foregroundStyle(canReject ? .red : .gray)
+                                
+                                if !canReject {
+                                    Image(systemName: "lock.fill")
+                                        .font(.caption)
+                                        .foregroundStyle(.gray)
+                                }
+                            }
                             .frame(maxWidth: .infinity)
                             .padding()
-                            .background(Color.white)
+                            .background(canReject ? Color.red.opacity(0.1) : Color.gray.opacity(0.1))
                             .cornerRadius(12)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12)
+                                    .stroke(canReject ? Color.red.opacity(0.3) : Color.gray.opacity(0.2), lineWidth: 1)
+                            )
+                        }
+                        .disabled(!canReject)
                     }
                     .padding(.horizontal, 40)
                     .padding(.bottom, 40)

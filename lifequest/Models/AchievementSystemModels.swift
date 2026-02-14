@@ -14,6 +14,7 @@ final class ActiveTask {
     var createdAt: Date
     var completedAt: Date?
     var sourceTarotTaskID: UUID? // 关联原始塔罗牌任务
+    var categoryRaw: String? // 新增：任务分类 (对应 QuestCategory.rawValue)
     
     // 关联 UserProgress (反向关系)
     var userProgress: UserProgress?
@@ -25,7 +26,8 @@ final class ActiveTask {
         xpReward: Int,
         isCompleted: Bool = false,
         createdAt: Date = Date(),
-        sourceTarotTaskID: UUID? = nil
+        sourceTarotTaskID: UUID? = nil,
+        categoryRaw: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -34,6 +36,7 @@ final class ActiveTask {
         self.isCompleted = isCompleted
         self.createdAt = createdAt
         self.sourceTarotTaskID = sourceTarotTaskID
+        self.categoryRaw = categoryRaw
     }
     
     // MARK: - Mocks
@@ -79,17 +82,38 @@ final class UserProgress {
     @Relationship(deleteRule: .cascade, inverse: \MilestoneRecord.userProgress)
     var milestones: [MilestoneRecord] = []
     
+    // 用户个性化信息
+    var username: String = "Explorer"
+    var userStyle: String = "避世诗人" // 默认为避世诗人
+    @Attribute(.externalStorage) var avatarData: Data?
+    
+    // 状态信息
+    var currentCity: String?
+    var timePeriodOverrideRaw: String? // 对应 TimePeriod.rawValue
+    
+    // 每日限制
+    var lastTarotRejectionDate: Date?
+    
+    // 用户偏好
+    var preferences: [String] = []
+    
     init(
         id: UUID = UUID(),
         totalXP: Int = 0,
-        currentLevel: Int = 1
+        currentLevel: Int = 1,
+        preferences: [String] = []
     ) {
         self.id = id
         self.totalXP = totalXP
         self.currentLevel = currentLevel
+        self.preferences = preferences
     }
     
     // MARK: - Computed Properties
+    
+    var completedTasksCount: Int {
+        activeTasks.filter { $0.isCompleted }.count
+    }
     
     /// 下一级所需的总 XP (基于 XPLevelEngine 规则: 100 * level)
     /// 注意：这里只是简单的计算属性，实际逻辑应尽可能委托给 Engine

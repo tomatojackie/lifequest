@@ -43,10 +43,22 @@ struct MainHubView: View {
                         )
                         .shadow(color: .cyan.opacity(0.5), radius: 10, x: 0, y: 0)
                     
+                    Text("探索人生")
+                        .font(.system(size: 24, weight: .bold, design: .rounded))
+                        .foregroundStyle(
+                            LinearGradient(
+                                colors: [.cyan.opacity(0.8), .purple.opacity(0.8)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .shadow(color: .purple.opacity(0.3), radius: 5, x: 0, y: 0)
+                    
                     Text("Ready for your adventure?")
                         .font(.subheadline)
                         .foregroundStyle(.white.opacity(0.6))
                         .tracking(2)
+                        .padding(.top, 4)
                 }
                 .padding(.top, 60)
                 

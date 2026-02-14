@@ -30,7 +30,7 @@ struct RootView: View {
                     .transition(.opacity)
                 
             case .mainHub:
-                MainHubView()
+                MainRootView()
                     .transition(.opacity)
                 
             case .tarotDraw:

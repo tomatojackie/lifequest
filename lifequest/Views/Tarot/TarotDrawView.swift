@@ -108,31 +108,57 @@ struct TarotDrawView: View {
     // MARK: - Subviews
     
     private var cardsLayer: some View {
-        HStack(spacing: -30) { // 负间距制造重叠感
-            ForEach(Array(drawnTasks.enumerated()), id: \.element.id) { (index, task) in
-                let isSelected = coordinator.selectedCardID == task.id
-                let isRevealed = isSelected && isRevealingPhase
-                let isOther = coordinator.selectedCardID != nil && !isSelected
-                
-                TarotCardView(
-                    task: task,
-                    isRevealed: isRevealed,
-                    namespace: animationNamespace,
-                    matchedGeometryID: "card_\(task.id)"
-                )
-                .frame(width: 180) // 卡牌宽度
-                // 布局偏移逻辑
-                .offset(y: getCardOffset(index: index))
-                .rotationEffect(getCardRotation(index: index))
-                .scaleEffect(isSelected ? 1.2 : (isOther ? 0.8 : 1.0))
-                .opacity(isOther ? coordinator.otherCardsOpacity : 1.0)
-                .zIndex(isSelected ? 100 : Double(index))
-                .onTapGesture {
-                    if coordinator.phase == .readyToSelect {
-                        coordinator.selectCard(task.id)
+        let spacing: CGFloat = coordinator.phase == .shuffling ? -180 : -30
+        
+        return ZStack {
+            if case .revealing(let id) = coordinator.phase {
+                // 翻牌阶段：使用 ZStack 绝对定位确保居中
+                ForEach(Array(drawnTasks.enumerated()), id: \.element.id) { (index, task) in
+                    let isSelected = task.id == id
+                    
+                    if isSelected {
+                        TarotCardView(
+                            task: task,
+                            isRevealed: true,
+                            namespace: animationNamespace,
+                            matchedGeometryID: "card_\(task.id)"
+                        )
+                        .frame(width: 180)
+                        .scaleEffect(1.2)
+                        .zIndex(100)
+                        .onTapGesture {
+                            coordinator.returnToSelection()
+                        }
+                        .transition(.scale)
                     }
                 }
-                .allowsHitTesting(coordinator.phase == .readyToSelect)
+            } else {
+                // 其他阶段：使用 HStack 布局
+                HStack(spacing: spacing) {
+                    ForEach(Array(drawnTasks.enumerated()), id: \.element.id) { (index, task) in
+                        let isSelected = coordinator.selectedCardID == task.id
+                        let isOther = coordinator.selectedCardID != nil && !isSelected
+                        
+                        TarotCardView(
+                            task: task,
+                            isRevealed: false, // 只有选中时才在上方 ZStack 显示正面
+                            namespace: animationNamespace,
+                            matchedGeometryID: "card_\(task.id)"
+                        )
+                        .frame(width: 180)
+                        .offset(x: getCardXOffset(index: index), y: getCardYOffset(index: index))
+                        .rotationEffect(getCardRotation(index: index))
+                        .scaleEffect(isSelected ? 1.2 : (isOther ? 0.8 : 1.0))
+                        .opacity(isOther ? coordinator.otherCardsOpacity : 1.0)
+                        .zIndex(Double(index))
+                        .onTapGesture {
+                            if coordinator.phase == .readyToSelect {
+                                coordinator.selectCard(task.id)
+                            }
+                        }
+                        .allowsHitTesting(coordinator.phase == .readyToSelect)
+                    }
+                }
             }
         }
     }
@@ -153,14 +179,44 @@ struct TarotDrawView: View {
         coordinator.startDrawing()
     }
     
+    /// 计算卡牌 X 轴偏移 (用于选中时居中及洗牌抖动)
+    private func getCardXOffset(index: Int) -> CGFloat {
+        if case .shuffling = coordinator.phase {
+            // 洗牌时的随机 X 轴抖动
+            // 使用 index 和 shuffleTick 生成伪随机数，避免 UI 刷新闪烁
+            let seed = index * 100 + coordinator.shuffleTick * 13
+            let randomX = Double(seed % 30) - 15.0 // -15 ~ 15
+            return CGFloat(randomX)
+        }
+        
+        if case .revealing(let id) = coordinator.phase, drawnTasks[index].id == id {
+            // 选中卡牌居中逻辑
+            // 假设卡牌宽 180，间距 -30 (展开状态)
+            // 中心间距 = 180 - 30 = 150
+            // Index 0: -150 -> 需要 +150
+            // Index 1: 0    -> 需要 0
+            // Index 2: 150  -> 需要 -150
+            
+            let count = drawnTasks.count
+            let mid = Double(count - 1) / 2.0
+            let distance = 150.0 // 180 + (-30)
+            
+            let currentX = (Double(index) - mid) * distance
+            return CGFloat(-currentX)
+        }
+        return 0
+    }
+    
     /// 计算卡牌 Y 轴偏移 (模拟扇形或入场动画)
-    private func getCardOffset(index: Int) -> CGFloat {
+    private func getCardYOffset(index: Int) -> CGFloat {
         switch coordinator.phase {
         case .idle: // 相当于 deckEntry
             return 500 // 从底部飞入
         case .shuffling:
-            // 简单的抖动效果
-            return CGFloat.random(in: -5...5)
+            // 洗牌时的随机 Y 轴抖动
+            let seed = index * 77 + coordinator.shuffleTick * 19
+            let randomY = Double(seed % 40) - 20.0 // -20 ~ 20
+            return CGFloat(randomY)
         case .readyToSelect: // 相当于 interaction
             return 0
         case .revealing(let id):
@@ -175,6 +231,13 @@ struct TarotDrawView: View {
     
     /// 计算卡牌旋转 (模拟扇形)
     private func getCardRotation(index: Int) -> Angle {
+        if case .shuffling = coordinator.phase {
+            // 洗牌时的随机旋转
+            let seed = index * 55 + coordinator.shuffleTick * 23
+            let randomAngle = Double(seed % 20) - 10.0 // -10 ~ 10 度
+            return .degrees(randomAngle)
+        }
+        
         guard coordinator.phase != .idle else { return .degrees(0) }
         
         // 3张牌：左(-10)，中(0)，右(10)

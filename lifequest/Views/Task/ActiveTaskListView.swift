@@ -87,13 +87,19 @@ struct ActiveTaskListView: View {
         task.isCompleted = true
         task.completedAt = Date()
         
-        // 2. 授予 XP
+        // 2. 授予 XP & 3. 写入 XPTransaction
+        // AchievementEngine 已经处理了 UserProgress 更新、检查升级、解锁勋章、写入 Transaction
         if let engine = achievementEngine {
             engine.grantXP(amount: task.xpReward, source: "完成任务: \(task.title)")
         } else {
             // Fallback if engine not ready (shouldn't happen if progress exists)
             print("Error: AchievementEngine not initialized")
         }
+        
+        // 4. 检查等级提升 & 5. 检查称号解锁
+        // 这些逻辑也已经封装在 AchievementEngine.grantXP -> checkLevelUp 流程中
+        // 以及 TitleEngine 应该监听 UserProgress 变化或被显式调用
+        // 这里假设 AchievementEngine 负责主要的升级检查
         
         // 3. SwiftData 自动保存 (或显式保存)
         // try? modelContext.save()
