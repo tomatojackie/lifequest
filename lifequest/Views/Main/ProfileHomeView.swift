@@ -107,7 +107,7 @@ struct ProfileHomeView: View {
                         onEditProfile: { showEditProfile = true },
                         onEditTags: { showTagSelection = true } // Mock action
                     )
-                    .padding(.top, 60) // Increased top padding to avoid Dynamic Island
+                    .padding(.top, 60)
                     
                     // 2. Status Line (Weakened)
                     StatusLineView(
@@ -118,14 +118,14 @@ struct ProfileHomeView: View {
                     // 3. Statistics Area
                     StatisticsView(
                         progress: progress,
-                        onTap: { showStatsDetail = true } // Mock action
+                        onTap: { showStatsDetail = true }
                     )
                     .padding(.top, 8)
                     
                     // 4. Highlight Moments
                     HighlightMomentsView(
                         progress: progress,
-                        onTap: { showHighlightDetail = true } // Mock action
+                        onTap: { showHighlightDetail = true }
                     )
                     .padding(.top, 16)
                     
@@ -134,7 +134,7 @@ struct ProfileHomeView: View {
                         onGenerateDaily: { showDailyReport = true },
                         onGenerateWeekly: { showWeeklyReport = true }
                     )
-                        .padding(.bottom, 120) // Increased padding to allow scrolling above floating button
+                        .padding(.bottom, 120)
                     
                 } else {
                     ContentUnavailableView("Loading Profile...", systemImage: "person.circle")
@@ -197,6 +197,7 @@ private struct ProfileIdentityHeaderView: View {
                         .scaledToFill()
                         .frame(width: 88, height: 88)
                         .clipShape(Circle())
+                        .shadow(color: Color.black.opacity(0.1), radius: 8, x: 0, y: 4)
                 } else {
                     Circle()
                         .fill(Color(uiColor: .secondarySystemBackground))
@@ -206,6 +207,7 @@ private struct ProfileIdentityHeaderView: View {
                                 .font(.system(size: 40))
                                 .foregroundStyle(Color.gray.opacity(0.5))
                         )
+                        .shadow(color: Color.black.opacity(0.1), radius: 8, x: 0, y: 4)
                 }
                 
                 // Middle: Info VStack
@@ -229,12 +231,12 @@ private struct ProfileIdentityHeaderView: View {
                                     if let category = FocusCategory(rawValue: pref) {
                                         Text("\(category.emoji) \(category.rawValue)")
                                             .font(.system(size: 12, weight: .medium))
-                                            .foregroundStyle(Color.primary.opacity(0.8))
-                                            .padding(.horizontal, 10)
-                                            .padding(.vertical, 4)
+                                            .foregroundStyle(Color.primary.opacity(0.9))
+                                            .padding(.horizontal, 12)
+                                            .padding(.vertical, 6)
                                             .background(
                                                 Capsule()
-                                                    .fill(Color.gray.opacity(0.1))
+                                                    .fill(Color(uiColor: .secondarySystemBackground))
                                             )
                                     }
                                 }
@@ -346,6 +348,9 @@ private struct StatisticsView: View {
                 
                 StatItem(value: "\(progress.currentLevel)", label: "Level")
             }
+            .padding(.vertical, 16)
+            .background(Color(uiColor: .secondarySystemBackground).opacity(0.5))
+            .clipShape(RoundedRectangle(cornerRadius: 16))
         }
         .buttonStyle(.plain)
     }
@@ -459,45 +464,90 @@ private struct HighlightMomentsView: View {
             HStack(alignment: .top, spacing: 16) {
                 // Timeline Graphics
                 VStack(spacing: 0) {
+                    // Dot
                     Circle()
-                        .fill(Color.black.opacity(0.6)) // 60% Black
-                        .frame(width: 8, height: 8)
-                        .padding(.top, 6)
+                        .fill(
+                            LinearGradient(
+                                colors: [.blue, .purple],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .frame(width: 10, height: 10)
+                        .shadow(color: .blue.opacity(0.3), radius: 4, x: 0, y: 2)
+                        .padding(.top, 20) // Align with card center vertically roughly or top
                     
+                    // Line
                     if !isLast {
                         Rectangle()
-                            .fill(Color.black.opacity(0.2)) // 20% Black
-                            .frame(width: 1) // Thin line
-                            .frame(minHeight: 50)
+                            .fill(
+                                LinearGradient(
+                                    colors: [.blue.opacity(0.3), .purple.opacity(0.05)],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+                            .frame(width: 2)
+                            .frame(maxHeight: .infinity)
                             .padding(.top, 4)
+                            .padding(.bottom, -4) // Extend to next dot
                     }
                 }
                 .frame(width: 16)
                 
-                // Content
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(item.title)
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(Color.primary) // Primary color
-                    
-                    Text(formatDate(item.time))
-                        .font(.system(size: 12))
-                        .foregroundStyle(Color.gray.opacity(0.5)) // 50% Gray, below title
+                // Content Card
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        // Icon
+                        Image(systemName: iconFor(item))
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                            .padding(6)
+                            .background(Color.primary.opacity(0.05))
+                            .clipShape(Circle())
+                        
+                        Text(item.title)
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(Color.primary)
+                            .lineLimit(1)
+                        
+                        Spacer()
+                        
+                        Text(formatDate(item.time))
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                    }
                     
                     Text(item.description)
                         .font(.system(size: 14))
-                        .foregroundStyle(Color.gray.opacity(0.7)) // 70% Gray
+                        .foregroundStyle(.secondary)
                         .lineLimit(2)
-                        .padding(.top, 4)
                 }
-                .padding(.bottom, isLast ? 0 : 24)
+                .padding(16)
+                .background(Color(uiColor: .secondarySystemBackground).opacity(0.6))
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16)
+                        .strokeBorder(Color.white.opacity(0.2), lineWidth: 1)
+                )
+                .padding(.bottom, 16)
             }
         }
         
         private func formatDate(_ date: Date) -> String {
             let formatter = DateFormatter()
-            formatter.dateFormat = "MM-dd HH:mm"
+            formatter.dateFormat = "MM-dd"
             return formatter.string(from: date)
+        }
+        
+        private func iconFor(_ item: TimelineItem) -> String {
+            let title = item.title.lowercased()
+            if title.contains("badge") || title.contains("徽章") { return "medal.fill" }
+            if title.contains("run") || title.contains("运动") { return "figure.run" }
+            if title.contains("read") || title.contains("读书") { return "book.fill" }
+            if title.contains("coffee") || title.contains("咖啡") { return "cup.and.saucer.fill" }
+            if title.contains("work") || title.contains("工作") { return "briefcase.fill" }
+            return "star.fill"
         }
     }
 }
@@ -551,9 +601,9 @@ private struct ReportGeneratorView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
-                .background(Color.white)
+                .background(.ultraThinMaterial)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
-                .shadow(color: Color.black.opacity(0.05), radius: 10, x: 0, y: 4) // Light shadow
+                .shadow(color: Color.black.opacity(0.05), radius: 10, x: 0, y: 4)
             }
             .buttonStyle(.plain)
         }

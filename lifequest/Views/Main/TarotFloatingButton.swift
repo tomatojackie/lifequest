@@ -15,22 +15,53 @@ struct TarotFloatingButton: View {
             viewState.isTarotSheetPresented = true
         }) {
             ZStack {
-                // 按钮主体 (极简风格：半透明 + 细边框)
+                // Outer Glow (Breathing)
                 Circle()
-                    .fill(.ultraThinMaterial) // 半透明磨砂质感
-                    .frame(width: 56, height: 56)
+                    .fill(
+                        LinearGradient(
+                            colors: [.purple.opacity(0.3), .blue.opacity(0.3)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .frame(width: 72, height: 72)
+                    .scaleEffect(isPulsing ? 1.2 : 0.9)
+                    .opacity(isPulsing ? 0.6 : 0.0)
+                
+                // Button Body
+                Circle()
+                    .fill(
+                        LinearGradient(
+                            colors: [Color(uiColor: .systemBackground), Color(uiColor: .secondarySystemBackground)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .frame(width: 64, height: 64)
+                    .shadow(color: .purple.opacity(0.2), radius: 10, x: 0, y: 5)
                     .overlay(
                         Circle()
-                            .strokeBorder(AppTheme.Colors.textPrimary.opacity(0.1), lineWidth: 1) // 极细边框
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [.purple.opacity(0.5), .blue.opacity(0.5)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                lineWidth: 1.5
+                            )
                     )
-                    .shadow(color: Color.black.opacity(0.05), radius: 8, x: 0, y: 4) // 极弱阴影
                 
-                // 图标 (简洁)
-                Image(systemName: "sparkles") // 或者 "eye"
-                    .font(.system(size: 20, weight: .light))
-                    .foregroundStyle(AppTheme.Colors.textPrimary)
+                // Icon
+                Image(systemName: "sparkles")
+                    .font(.system(size: 24, weight: .light))
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [.purple, .blue],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
                     .scaleEffect(isPulsing ? 1.1 : 1.0)
-                    .opacity(isPulsing ? 1.0 : 0.7)
             }
         }
         .buttonStyle(PlainButtonStyle())
