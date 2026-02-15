@@ -15,6 +15,7 @@ final class ActiveTask {
     var completedAt: Date?
     var sourceTarotTaskID: UUID? // 关联原始塔罗牌任务
     var categoryRaw: String? // 新增：任务分类 (对应 QuestCategory.rawValue)
+    var recordingText: String? // 新增：用户记录内容（如里程、聚会信息等）
     
     // Context at completion
     var completedLocation: String?
@@ -32,6 +33,7 @@ final class ActiveTask {
         createdAt: Date = Date(),
         sourceTarotTaskID: UUID? = nil,
         categoryRaw: String? = nil,
+        recordingText: String? = nil,
         completedLocation: String? = nil,
         completedWeather: String? = nil
     ) {
@@ -43,6 +45,7 @@ final class ActiveTask {
         self.createdAt = createdAt
         self.sourceTarotTaskID = sourceTarotTaskID
         self.categoryRaw = categoryRaw
+        self.recordingText = recordingText
         self.completedLocation = completedLocation
         self.completedWeather = completedWeather
     }

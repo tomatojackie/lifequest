@@ -1,6 +1,7 @@
 // MARK: - LocationStatusViewModel.swift
 import SwiftUI
 import CoreLocation
+import Observation
 
 /// 调试用：位置状态视图模型
 /// 仅用于开发阶段验证 LocationManager 功能

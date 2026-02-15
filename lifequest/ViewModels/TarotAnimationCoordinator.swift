@@ -83,17 +83,19 @@ final class TarotAnimationCoordinator: ObservableObject {
             otherCardsOpacity = 0.0
         }
         
-        // 移除自动跳转 -> 等待用户再次点击翻回
-        /*
+        // 自动跳转到结果页
         Task {
-            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            // 等待卡牌移动到中间的动画完成 (0.6s)
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            
+            // 跳转到结果页
+            // 直接进入结果页的初始状态 (卡背)，由 ResultView 接管翻牌动画
             await MainActor.run {
                 withAnimation {
                     phase = .completed
                 }
             }
         }
-        */
     }
     
     /// 完成翻牌 (用户手动触发 - 返回选择状态)

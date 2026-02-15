@@ -21,7 +21,7 @@ struct MainRootView: View {
                     .tag(0)
                     .ignoresSafeArea()
                 
-                QuestHomeView()
+                iOS26TaskListView() // New iOS 26 Dashboard
                     .tag(1)
                     .ignoresSafeArea()
             }

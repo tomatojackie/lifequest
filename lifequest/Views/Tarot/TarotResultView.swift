@@ -4,6 +4,7 @@ import SwiftData
 
 /// 塔罗抽卡结果页
 /// 展示用户抽中的命运任务
+/// 优化交互流程：3D翻转 -> 空间展开 -> 信息流式加载
 struct TarotResultView: View {
     // MARK: - Dependencies
     
@@ -13,12 +14,19 @@ struct TarotResultView: View {
     
     // MARK: - Properties
     
-    /// 从 FlowController 获取的任务
     private var task: TarotTask? {
         flowController.lastDrawnTarotTask
     }
     
-    @State private var isAppearing = false
+    // Animation States
+    @State private var viewState: ViewState = .initial
+    @Namespace private var animationNamespace
+    
+    enum ViewState {
+        case initial    // 卡牌居中，背面
+        case flipping   // 卡牌翻转中
+        case expanded   // 卡牌上移，信息展示
+    }
     
     // MARK: - Private Methods
     
@@ -30,8 +38,6 @@ struct TarotResultView: View {
     
     private func rejectChallenge() {
         guard canReject else { return }
-        
-        // 1. 更新拒绝记录
         if let progress = userProgresses.first {
             progress.lastTarotRejectionDate = Date()
         } else {
@@ -39,10 +45,7 @@ struct TarotResultView: View {
             progress.lastTarotRejectionDate = Date()
             modelContext.insert(progress)
         }
-        
-        // 2. 重置流程并返回 (这里简化为返回主页，实际可能需要通知 FlowController 重置)
-        // 假设 FlowController 有 resetTarot() 方法，或者直接返回让用户重新进
-        flowController.resetTarotFlow() // 需在 FlowController 实现或模拟
+        flowController.resetTarotFlow()
     }
 
     private func acceptChallenge() {
@@ -51,7 +54,6 @@ struct TarotResultView: View {
             return
         }
         
-        // 1. 获取或创建 UserProgress
         let progress: UserProgress
         if let existing = userProgresses.first {
             progress = existing
@@ -60,7 +62,6 @@ struct TarotResultView: View {
             modelContext.insert(progress)
         }
         
-        // 2. 生成主要任务
         let mainTask = ActiveTask(
             title: task.title,
             taskDescription: task.description,
@@ -70,31 +71,6 @@ struct TarotResultView: View {
         mainTask.userProgress = progress
         modelContext.insert(mainTask)
         
-        // 3. 生成衍生任务 (Reflection)
-        let reflectionTask = ActiveTask(
-            title: "反思: \(task.title)",
-            taskDescription: "记录完成 \(task.title) 后的感想与收获。",
-            xpReward: max(10, task.xp / 2),
-            sourceTarotTaskID: task.id
-        )
-        reflectionTask.userProgress = progress
-        modelContext.insert(reflectionTask)
-        
-        // 4. 生成衍生任务 (Preparation - 50% 概率)
-        if Bool.random() {
-            let prepTask = ActiveTask(
-                title: "准备: \(task.title)",
-                taskDescription: "为 \(task.title) 做好必要的准备工作。",
-                xpReward: max(5, task.xp / 5),
-                sourceTarotTaskID: task.id
-            )
-            prepTask.userProgress = progress
-            modelContext.insert(prepTask)
-        }
-        
-        print("TarotResultView: 已生成 ActiveTasks 并保存")
-        
-        // 5. 跳转
         flowController.goToMainHub()
     }
     
@@ -102,153 +78,223 @@ struct TarotResultView: View {
     
     var body: some View {
         ZStack {
-            // 背景
-            Color.black.ignoresSafeArea()
-            
-            // 神秘光晕
-            RadialGradient(
-                gradient: Gradient(colors: [Color.purple.opacity(0.3), Color.black]),
-                center: .top,
-                startRadius: 100,
-                endRadius: 800
-            )
-            .ignoresSafeArea()
+            // 1. Dynamic Atmosphere Background
+            backgroundLayer
             
             if let task = task {
-                VStack(spacing: 30) {
-                    // 标题
-                    Text("YOUR DESTINY")
-                        .font(.system(size: 24, weight: .bold, design: .serif))
-                        .foregroundStyle(.white.opacity(0.8))
-                        .tracking(4)
-                        .padding(.top, 40)
-                        .opacity(isAppearing ? 1 : 0)
-                        .offset(y: isAppearing ? 0 : -20)
+                VStack(spacing: 0) {
+                    // 2. Spatial Layout
                     
+                    // Top Spacer: Shrinks when expanded
                     Spacer()
+                        .frame(height: viewState == .expanded ? 60 : nil)
                     
-                    // 卡牌展示 (正面)
+                    // Card Area
                     TarotCardView(
                         task: task,
-                        isRevealed: true,
-                        personalityType: .default // 可以根据用户设置调整
+                        isRevealed: viewState != .initial, // Flip trigger
+                        personalityType: .default
                     )
-                    .frame(width: 240)
-                    .shadow(color: .purple.opacity(0.5), radius: 30, x: 0, y: 0)
-                    .rotation3DEffect(
-                        .degrees(isAppearing ? 0 : 10),
-                        axis: (x: 0, y: 1, z: 0)
+                    .frame(width: 240) // Fixed size for consistency
+                    // 3D Rotation handled inside TarotCardView
+                    // Spatial Expansion: Scale down slightly when moving up
+                    .scaleEffect(viewState == .expanded ? 0.9 : 1.0)
+                    .shadow(
+                        color: getThemeColor(for: task).opacity(viewState == .expanded ? 0.4 : 0.2),
+                        radius: viewState == .expanded ? 30 : 10,
+                        x: 0,
+                        y: 10
                     )
-                    .scaleEffect(isAppearing ? 1 : 0.9)
-                    
-                    Spacer()
-                    
-                    // 任务详情
-                    VStack(spacing: 16) {
-                        Text(task.title)
-                            .font(.title2)
-                            .fontWeight(.bold)
-                            .foregroundStyle(.white)
-                        
-                        Text(task.description)
-                            .font(.body)
-                            .foregroundStyle(.white.opacity(0.8))
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 40)
-                        
-                        HStack(spacing: 20) {
-                            Label("\(task.xp) XP", systemImage: "star.fill")
-                                .foregroundStyle(.yellow)
-                            
-                            Label(task.difficultyLabel, systemImage: "flame.fill")
-                                .foregroundStyle(.orange)
-                        }
-                        .font(.subheadline)
-                        .padding(.top, 8)
+                    .onTapGesture {
+                        // Debug or interaction if needed
                     }
-                    .opacity(isAppearing ? 1 : 0)
-                    .offset(y: isAppearing ? 0 : 20)
                     
-                    Spacer()
-                    
-                    // 返回按钮
-                    VStack(spacing: 16) {
-                        Button(action: {
-                            acceptChallenge()
-                        }) {
-                            Text("Accept Challenge")
-                                .font(.headline)
-                                .fontWeight(.bold)
-                                .foregroundStyle(.black)
-                                .frame(maxWidth: .infinity)
-                                .padding()
-                                .background(Color.white)
-                                .cornerRadius(12)
-                        }
-                        
-                        // 拒绝按钮 (总是显示，但根据限额状态变化)
-                        Button(action: {
-                            if canReject {
-                                rejectChallenge()
-                            }
-                        }) {
-                            HStack {
-                                Text(canReject ? "Reject & Redraw" : "Daily Limit Reached")
-                                    .font(.subheadline)
-                                    .fontWeight(.semibold)
-                                    .foregroundStyle(canReject ? .red : .gray)
-                                
-                                if !canReject {
-                                    Image(systemName: "lock.fill")
-                                        .font(.caption)
-                                        .foregroundStyle(.gray)
-                                }
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding()
-                            .background(canReject ? Color.red.opacity(0.1) : Color.gray.opacity(0.1))
-                            .cornerRadius(12)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12)
-                                    .stroke(canReject ? Color.red.opacity(0.3) : Color.gray.opacity(0.2), lineWidth: 1)
-                            )
-                        }
-                        .disabled(!canReject)
-                    }
-                    .padding(.horizontal, 40)
-                    .padding(.bottom, 40)
-                    .opacity(isAppearing ? 1 : 0)
-                }
-            } else {
-                // 异常情况：无数据
-                VStack {
-                    Image(systemName: "exclamationmark.triangle")
-                        .font(.largeTitle)
-                        .foregroundStyle(.red)
-                    Text("No fate found.")
-                        .foregroundStyle(.gray)
-                    Button("Return") {
-                        flowController.goToMainHub()
+                    // Bottom Spacer or Content
+                    if viewState == .expanded {
+                        // 3. Information Flow
+                        contentInfoLayer(task: task)
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                    } else {
+                        Spacer()
                     }
                 }
+                .padding(.bottom, 30) // Safe area padding
             }
         }
         .onAppear {
-            withAnimation(.spring(duration: 1.0)) {
-                isAppearing = true
+            startAnimationSequence()
+        }
+    }
+    
+    // MARK: - Subviews
+    
+    private var backgroundLayer: some View {
+        ZStack {
+            // Base - Light background
+            Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
+            
+            // Dynamic Atmosphere Gradient
+            if let task = task {
+                ZStack {
+                    // Primary Glow
+                    RadialGradient(
+                        gradient: Gradient(colors: [
+                            getThemeColor(for: task).opacity(viewState == .initial ? 0.2 : 0.4),
+                            Color.clear
+                        ]),
+                        center: .top,
+                        startRadius: 20,
+                        endRadius: 600
+                    )
+                    
+                    // Secondary Ambient Light
+                    RadialGradient(
+                        gradient: Gradient(colors: [
+                            Color.white.opacity(0.6),
+                            Color.clear
+                        ]),
+                        center: .center,
+                        startRadius: 100,
+                        endRadius: 500
+                    )
+                }
+                .ignoresSafeArea()
+                .blur(radius: 60) // Soften the gradient for atmosphere
+                .animation(.easeInOut(duration: 1.0), value: viewState)
             }
         }
+    }
+    
+    private func contentInfoLayer(task: TarotTask) -> some View {
+        VStack(spacing: 24) {
+            Spacer().frame(height: 20)
+            
+            // Title & Symbol
+            VStack(spacing: 8) {
+                Text(task.tarotSymbol.uppercased())
+                    .font(.caption)
+                    .fontWeight(.bold)
+                    .tracking(2)
+                    .foregroundStyle(.secondary)
+                    .opacity(0)
+                    .animation(.easeOut(duration: 0.5).delay(0.2), value: viewState) // Stagger 1
+                
+                Text(task.title)
+                    .font(.system(size: 28, weight: .bold, design: .serif))
+                    .foregroundStyle(.primary)
+                    .multilineTextAlignment(.center)
+            }
+            .transition(.push(from: .bottom))
+            
+            // Description
+            Text(task.description)
+                .font(.body)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 40)
+                .lineLimit(4)
+                .transition(.push(from: .bottom))
+            
+            // Stats Grid
+            HStack(spacing: 40) {
+                statItem(icon: "star.fill", value: "\(task.xp)", label: "XP", color: .orange)
+                statItem(icon: "flame.fill", value: task.difficultyLabel, label: "DIFFICULTY", color: .red)
+            }
+            .padding(.vertical, 10)
+            .background(
+                RoundedRectangle(cornerRadius: 16)
+                    .fill(Color.white)
+                    .shadow(color: .black.opacity(0.05), radius: 10, x: 0, y: 5)
+            )
+            .transition(.scale.combined(with: .opacity))
+            
+            Spacer()
+            
+            // Actions
+            VStack(spacing: 16) {
+                Button(action: acceptChallenge) {
+                    Text("Accept Destiny")
+                        .font(.headline)
+                        .fontWeight(.bold)
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(Color.black)
+                        .cornerRadius(16)
+                        .shadow(color: .black.opacity(0.2), radius: 8, x: 0, y: 4)
+                }
+                
+                if canReject {
+                    Button(action: rejectChallenge) {
+                        Text("Reject & Redraw")
+                            .font(.subheadline)
+                            .foregroundStyle(.red)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                    }
+                } else {
+                    Text("Daily Limit Reached")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                }
+            }
+            .padding(.horizontal, 40)
+            .padding(.bottom, 20)
+        }
+    }
+    
+    private func statItem(icon: String, value: String, label: String, color: Color) -> some View {
+        VStack(spacing: 4) {
+            Image(systemName: icon)
+                .font(.title2)
+                .foregroundStyle(color)
+            
+            Text(value)
+                .font(.headline)
+                .fontWeight(.bold)
+            
+            Text(label)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .fontWeight(.semibold)
+        }
+        .frame(width: 80)
+    }
+    
+    // MARK: - Logic & Animation
+    
+    private func startAnimationSequence() {
+        // Step 1: Initial Delay (Card enters centered, face down)
+        // Already at .initial state
+        
+        // Step 2: Flip (0.2s delay - Snappier)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+            withAnimation(.spring(response: 0.6, dampingFraction: 0.7)) {
+                viewState = .flipping
+            }
+            
+            // Step 3: Expand & Flow (Wait for flip to halfway)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                withAnimation(.spring(response: 0.7, dampingFraction: 0.8)) {
+                    viewState = .expanded
+                }
+            }
+        }
+    }
+    
+    private func getThemeColor(for task: TarotTask) -> Color {
+        // Simple mapping logic
+        if task.tarotSymbol.contains("Sun") { return .orange }
+        if task.tarotSymbol.contains("Moon") { return .purple }
+        if task.tarotSymbol.contains("Star") { return .blue }
+        if task.arcanaType == .major { return .purple }
+        return .blue
     }
 }
 
 // MARK: - Preview
-
 #Preview {
     TarotResultView()
-        .environment({
-            let container = try! ModelContainer(for: UserProfile.self)
-            let controller = AppFlowController(modelContext: container.mainContext)
-            controller.lastDrawnTarotTask = TarotTask.mocks[0]
-            return controller
-        }())
 }

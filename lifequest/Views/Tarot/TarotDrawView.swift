@@ -23,30 +23,36 @@ struct TarotDrawView: View {
     
     var body: some View {
         ZStack {
-            // 背景
-            Color.black.ignoresSafeArea()
-            
-            // 环境光效
-            RadialGradient(
-                gradient: Gradient(colors: [Color.purple.opacity(0.2), Color.black]),
-                center: .center,
-                startRadius: 50,
-                endRadius: 500
+            // 背景 - 使用更纯净的浅色背景，去除深色光晕
+            LinearGradient(
+                colors: [Color(uiColor: .systemGroupedBackground), Color(uiColor: .secondarySystemGroupedBackground)],
+                startPoint: .top,
+                endPoint: .bottom
             )
             .ignoresSafeArea()
+            
+            // 极简光效 (可选，更淡雅)
+            RadialGradient(
+                gradient: Gradient(colors: [Color.white.opacity(0.8), Color.clear]),
+                center: .top,
+                startRadius: 100,
+                endRadius: 600
+            )
+            .ignoresSafeArea()
+            .opacity(0.6)
             
             VStack {
                 // 顶部标题
                 if coordinator.phase == .idle {
                     Text("Draw Your Fate")
                         .font(.system(size: 28, weight: .bold, design: .serif))
-                        .foregroundColor(.white)
+                        .foregroundColor(.primary)
                         .transition(.move(edge: .top).combined(with: .opacity))
                         .padding(.top, 50)
                 } else if case .revealing = coordinator.phase {
                     Text("Fate Revealed")
                         .font(.system(size: 28, weight: .bold, design: .serif))
-                        .foregroundColor(.white)
+                        .foregroundColor(.primary)
                         .transition(.move(edge: .top).combined(with: .opacity))
                         .padding(.top, 50)
                 }
@@ -59,14 +65,14 @@ struct TarotDrawView: View {
                         // 初始状态：显示牌堆背面
                         TarotCardBackView()
                             .frame(width: 180, height: 300)
-                            .shadow(color: .black.opacity(0.5), radius: 10, x: 0, y: 5)
+                            .shadow(color: .black.opacity(0.2), radius: 10, x: 0, y: 5)
                             .onTapGesture {
                                 startDrawing()
                             }
                         
                         Text("Tap Deck to Draw")
                             .font(.caption)
-                            .foregroundColor(.white.opacity(0.6))
+                            .foregroundColor(.secondary)
                             .padding(.top, 320)
                     } else {
                         // 抽卡动画区域
@@ -77,25 +83,13 @@ struct TarotDrawView: View {
                 
                 Spacer()
                 
-                // 底部控制 (仅在翻牌后显示查看结果)
-                if case .revealing = coordinator.phase {
-                    Button("View Destiny") {
-                        if let selectedID = coordinator.selectedCardID,
-                           let task = drawnTasks.first(where: { $0.id == selectedID }) {
-                            // 保存选中任务并跳转
-                            flowController.lastDrawnTarotTask = task
-                            flowController.goToTarotResult()
-                        }
-                    }
-                    .font(.system(size: 16, weight: .bold, design: .monospaced))
-                    .foregroundColor(.black)
-                    .padding(.horizontal, 32)
-                    .padding(.vertical, 16)
-                    .background(Color.white)
-                    .cornerRadius(30)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .padding(.bottom, 50)
-                }
+                // 底部占位，保持布局平衡
+                Color.clear.frame(height: 50)
+            }
+        }
+        .onChange(of: coordinator.phase) { _, newPhase in
+            if newPhase == .completed {
+                navigateToResult()
             }
         }
         .onAppear {
@@ -119,12 +113,12 @@ struct TarotDrawView: View {
                     if isSelected {
                         TarotCardView(
                             task: task,
-                            isRevealed: true,
+                            isRevealed: false, // 保持背面，跳转到结果页再翻开
                             namespace: animationNamespace,
                             matchedGeometryID: "card_\(task.id)"
                         )
                         .frame(width: 180)
-                        .scaleEffect(1.2)
+                        .scaleEffect(1.33) // 匹配 ResultView 的宽度 (180 * 1.33 ≈ 240)
                         .zIndex(100)
                         .onTapGesture {
                             coordinator.returnToSelection()
@@ -177,6 +171,16 @@ struct TarotDrawView: View {
         
         // 2. 开始动画流程
         coordinator.startDrawing()
+    }
+    
+    /// 自动跳转到结果页
+    private func navigateToResult() {
+        if let selectedID = coordinator.selectedCardID,
+           let task = drawnTasks.first(where: { $0.id == selectedID }) {
+            // 保存选中任务并跳转
+            flowController.lastDrawnTarotTask = task
+            flowController.goToTarotResult()
+        }
     }
     
     /// 计算卡牌 X 轴偏移 (用于选中时居中及洗牌抖动)

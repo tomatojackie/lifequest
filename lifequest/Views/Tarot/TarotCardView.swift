@@ -27,7 +27,10 @@ struct TarotCardView: View {
         ZStack {
             // 背面 (Back)
             CardBackView(style: style)
-                .opacity(isRevealed ? 0 : 1)
+                // 当 isRevealed 为 true (翻开) 时，背面不可见
+                // 使用 opacity 确保在 90 度切换，但这里使用 standard rotation trick
+                // Back starts at 0. When revealed (flip), it goes to 180.
+                .modifier(FlipOpacity(isRevealed: isRevealed, isBack: true))
                 .rotation3DEffect(
                     .degrees(isRevealed ? 180 : 0),
                     axis: (x: 0.0, y: 1.0, z: 0.0),
@@ -36,7 +39,9 @@ struct TarotCardView: View {
             
             // 正面 (Front)
             CardFrontView(task: task, style: style)
-                .opacity(isRevealed ? 1 : 0)
+                // 当 isRevealed 为 true (翻开) 时，正面可见
+                // Front starts at -180. When revealed (flip), it goes to 0.
+                .modifier(FlipOpacity(isRevealed: isRevealed, isBack: false))
                 .rotation3DEffect(
                     .degrees(isRevealed ? 0 : -180),
                     axis: (x: 0.0, y: 1.0, z: 0.0),
@@ -49,8 +54,48 @@ struct TarotCardView: View {
         .ifLet(namespace, id: matchedGeometryID) { view, ns, id in
             view.matchedGeometryEffect(id: id, in: ns)
         }
-        .shadow(color: isRevealed ? style.accentColor.opacity(0.5) : Color.black.opacity(0.3), radius: isRevealed ? 15 : 5, x: 0, y: 5)
-        .animation(style.animationStyle, value: isRevealed) // 使用 Personality 动画
+        .shadow(color: isRevealed ? style.accentColor.opacity(0.3) : Color.black.opacity(0.2), radius: isRevealed ? 20 : 5, x: 0, y: 10)
+        // 移除内部 animation，由外部控制以确保同步
+    }
+}
+
+/// 翻转透明度修改器
+/// 确保在旋转到 90 度时切换可见性
+private struct FlipOpacity: AnimatableModifier {
+    var rotation: Double
+    var isBack: Bool
+    
+    init(isRevealed: Bool, isBack: Bool) {
+        self.isBack = isBack
+        // 映射 boolean 到 rotation 值 (0...180)
+        self.rotation = isRevealed ? 180 : 0
+    }
+    
+    var animatableData: Double {
+        get { rotation }
+        set { rotation = newValue }
+    }
+    
+    func body(content: Content) -> some View {
+        content
+            .opacity(isHidden ? 0 : 1)
+            // 避免触摸穿透
+            .allowsHitTesting(!isHidden)
+    }
+    
+    private var isHidden: Bool {
+        if isBack {
+            // 背面：0~90度可见，90~180度隐藏
+            return rotation > 90
+        } else {
+            // 正面：0~90度隐藏，90~180度可见 (注意 Front 是从 -180 到 0，但这里逻辑被简化为 0-180 进度)
+            // 实际上 Front 旋转是从 -180 -> 0。
+            // 当 isRevealed = true, Front = 0.
+            // 当 isRevealed = false, Front = -180.
+            // 我们的 animatableData 'rotation' 只是一个 0->180 的代理进度值。
+            // 当进度 > 90 (即接近翻开状态)，Front 应该可见。
+            return rotation <= 90
+        }
     }
 }
 
@@ -198,15 +243,15 @@ private struct CardFrontView: View {
         }
         .cornerRadius(style.cornerRadius)
     }
-    
-    private func getIconName(for task: TarotTask) -> String {
-        // 根据场景或类型返回不同图标
-        switch task.sceneType {
-        case .outdoor: return "figure.run"
-        case .indoor: return "book.fill"
-        case .neutral: return "person.2.fill"
-        }
-    }
+}
+
+// Helper to avoid build errors if not defined elsewhere
+private func getIconName(for task: TarotTask) -> String {
+    // Simple mapping based on title or type
+    if task.title.contains("Run") { return "figure.run" }
+    if task.title.contains("Read") { return "book.fill" }
+    if task.title.contains("Music") { return "music.note" }
+    return "star.fill"
 }
 
 // MARK: - Helper Extension
@@ -219,23 +264,6 @@ extension View {
             transform(self, p1, p2)
         } else {
             self
-        }
-    }
-}
-
-
-
-// MARK: - Preview
-
-#Preview {
-    ZStack {
-        Color.gray
-        HStack(spacing: 20) {
-            TarotCardView(task: TarotTask.mocks[0], isRevealed: false)
-                .frame(width: 150)
-            
-            TarotCardView(task: TarotTask.mocks[0], isRevealed: true)
-                .frame(width: 150)
         }
     }
 }

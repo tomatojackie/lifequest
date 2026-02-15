@@ -4,6 +4,7 @@ import CoreLocation
 import SwiftUI
 import MapKit
 import Combine
+import Observation
 
 /// 位置权限状态枚举
 enum LocationPermissionStatus {

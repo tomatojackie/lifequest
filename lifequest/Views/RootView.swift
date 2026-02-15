@@ -35,7 +35,7 @@ struct RootView: View {
                 
             case .tarotDraw:
                 TarotDrawView()
-                    .transition(.move(edge: .bottom))
+                    .transition(.asymmetric(insertion: .move(edge: .bottom), removal: .opacity))
                 
             case .tarotResult:
                 TarotResultView()
