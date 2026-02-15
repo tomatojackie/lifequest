@@ -86,8 +86,14 @@ struct ProfileHomeView: View {
     @Query private var userProgressList: [UserProgress]
     private var userProgress: UserProgress? { userProgressList.first }
     
+    // Navigation States
     @State private var showEditProfile = false
     @State private var showStatusEdit = false
+    @State private var showTagSelection = false
+    @State private var showStatsDetail = false
+    @State private var showHighlightDetail = false
+    @State private var showDailyReport = false
+    @State private var showWeeklyReport = false
     
     // MARK: - Body
     
@@ -95,26 +101,40 @@ struct ProfileHomeView: View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 32) {
                 if let progress = userProgress {
-                    // 1. Top Profile Info
-                    ProfileHeaderView(progress: progress) {
-                        showEditProfile = true
-                    }
-                    .padding(.top, 60)
+                    // 1. Identity Header
+                    ProfileIdentityHeaderView(
+                        progress: progress,
+                        onEditProfile: { showEditProfile = true },
+                        onEditTags: { showTagSelection = true } // Mock action
+                    )
+                    .padding(.top, 60) // Increased top padding to avoid Dynamic Island
                     
-                    // 2. Current Status
-                    CurrentStatusView(progress: progress) {
-                        showStatusEdit = true
-                    }
+                    // 2. Status Line (Weakened)
+                    StatusLineView(
+                        progress: progress,
+                        onTap: { showStatusEdit = true }
+                    )
                     
-                    // 3. Focus Areas
-                    FocusAreasView(progress: progress)
+                    // 3. Statistics Area
+                    StatisticsView(
+                        progress: progress,
+                        onTap: { showStatsDetail = true } // Mock action
+                    )
+                    .padding(.top, 8)
                     
                     // 4. Highlight Moments
-                    HighlightMomentsView(progress: progress)
+                    HighlightMomentsView(
+                        progress: progress,
+                        onTap: { showHighlightDetail = true } // Mock action
+                    )
+                    .padding(.top, 16)
                     
                     // 5. Report Generator
-                    ReportGeneratorView()
-                        .padding(.bottom, 40)
+                    ReportGeneratorView(
+                        onGenerateDaily: { showDailyReport = true },
+                        onGenerateWeekly: { showWeeklyReport = true }
+                    )
+                        .padding(.bottom, 120) // Increased padding to allow scrolling above floating button
                     
                 } else {
                     ContentUnavailableView("Loading Profile...", systemImage: "person.circle")
@@ -123,7 +143,7 @@ struct ProfileHomeView: View {
             }
             .padding(.horizontal, 24)
         }
-        .background(AppTheme.Colors.background)
+        .background(Color(uiColor: .systemBackground))
         .sheet(isPresented: $showEditProfile) {
             if let progress = userProgress {
                 ProfileEditView(userProgress: progress)
@@ -136,19 +156,40 @@ struct ProfileHomeView: View {
                     .presentationDragIndicator(.visible)
             }
         }
+        // Placeholders for other sheets
+        .sheet(isPresented: $showTagSelection) {
+            Text("Tag Selection Placeholder")
+                .presentationDetents([.medium])
+        }
+        .sheet(isPresented: $showStatsDetail) {
+            if let progress = userProgress {
+                StatisticsDetailView(progress: progress)
+            }
+        }
+        .sheet(isPresented: $showDailyReport) {
+            if let progress = userProgress {
+                ReportResultView(reportType: .daily, userProgress: progress)
+            }
+        }
+        .sheet(isPresented: $showWeeklyReport) {
+            if let progress = userProgress {
+                ReportResultView(reportType: .weekly, userProgress: progress)
+            }
+        }
     }
 }
 
-// MARK: - 1. Profile Header View
+// MARK: - 1. Identity Header View
 
-private struct ProfileHeaderView: View {
+private struct ProfileIdentityHeaderView: View {
     @Bindable var progress: UserProgress
-    let onEdit: () -> Void
+    let onEditProfile: () -> Void
+    let onEditTags: () -> Void
     
     var body: some View {
-        Button(action: onEdit) {
-            HStack(alignment: .center, spacing: 20) {
-                // Avatar
+        Button(action: onEditProfile) {
+            HStack(alignment: .center, spacing: 16) {
+                // Left: Avatar (88pt)
                 if let avatarData = progress.avatarData,
                    let uiImage = UIImage(data: avatarData) {
                     Image(uiImage: uiImage)
@@ -156,50 +197,91 @@ private struct ProfileHeaderView: View {
                         .scaledToFill()
                         .frame(width: 88, height: 88)
                         .clipShape(Circle())
-                        .overlay(Circle().stroke(Color.white.opacity(0.1), lineWidth: 1))
-                        .shadow(color: Color.black.opacity(0.1), radius: 10, x: 0, y: 5)
                 } else {
                     Circle()
-                        .fill(AppTheme.Colors.surface)
+                        .fill(Color(uiColor: .secondarySystemBackground))
                         .frame(width: 88, height: 88)
                         .overlay(
                             Image(systemName: "person.fill")
                                 .font(.system(size: 40))
-                                .foregroundStyle(AppTheme.Colors.textTertiary)
+                                .foregroundStyle(Color.gray.opacity(0.5))
                         )
                 }
                 
+                // Middle: Info VStack
                 VStack(alignment: .leading, spacing: 6) {
-                    // Username
-                    Text(progress.username + " 🌿") // Emoji appended as requested
-                        .font(.system(size: 28, weight: .bold, design: .default))
-                        .foregroundStyle(AppTheme.Colors.textPrimary)
+                    // Row 1: Username
+                    Text(progress.username)
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundStyle(Color.primary)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
                     
-                    // User Style (Subtitle)
-                    Text(progress.userStyle)
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(AppTheme.Colors.textTertiary)
-                        .tracking(1.0)
+                    // Row 2: User Title
+                    Text(validUserStyle(progress.userStyle))
+                        .font(.system(size: 14, weight: .regular))
+                        .foregroundStyle(Color.gray.opacity(0.6))
+                    
+                    // Row 3: Tags
+                    if !progress.preferences.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(progress.preferences, id: \.self) { pref in
+                                    if let category = FocusCategory(rawValue: pref) {
+                                        Text("\(category.emoji) \(category.rawValue)")
+                                            .font(.system(size: 12, weight: .medium))
+                                            .foregroundStyle(Color.primary.opacity(0.8))
+                                            .padding(.horizontal, 10)
+                                            .padding(.vertical, 4)
+                                            .background(
+                                                Capsule()
+                                                    .fill(Color.gray.opacity(0.1))
+                                            )
+                                    }
+                                }
+                            }
+                        }
+                        .onTapGesture {
+                            onEditTags()
+                        }
+                    }
                 }
+                .layoutPriority(1) // Ensure text takes available space
                 
                 Spacer()
                 
+                // Right: Chevron (Vertically Centered)
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(AppTheme.Colors.textTertiary.opacity(0.5))
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Color.gray.opacity(0.5))
             }
         }
         .buttonStyle(.plain)
     }
+    
+    // Helper to validate and format user style
+    private func validUserStyle(_ style: String) -> String {
+        // Only allow "铁血教练" and "避世诗人"
+        // If current style is not one of them, map based on logic or default
+        // For now, simple mapping or default to "避世诗人" if unknown, 
+        // but user request implies these are the only two valid states.
+        let validStyles = ["铁血教练", "避世诗人"]
+        if validStyles.contains(style) {
+            return style
+        }
+        // Fallback logic could be added here, for now return as is or default
+        // Assuming the model might have other values, we might want to map "Urban Walker" etc.
+        if style.contains("City") || style.contains("Walker") || style.contains("城市") {
+             return "避世诗人" // Map urban walker to poet as requested (implied "not sharp enough")
+        }
+        return "避世诗人" // Default
+    }
 }
 
-// MARK: - 2. Current Status View
+// MARK: - 2. Status Line View
 
-private struct CurrentStatusView: View {
+private struct StatusLineView: View {
     @Bindable var progress: UserProgress
-    let onEdit: () -> Void
+    let onTap: () -> Void
     
     var currentTimePeriod: TimePeriod {
         if let overrideRaw = progress.timePeriodOverrideRaw,
@@ -210,108 +292,88 @@ private struct CurrentStatusView: View {
     }
     
     var currentCity: String {
-        progress.currentCity ?? "San Francisco" // Default/System mock
+        progress.currentCity ?? "Shanghai"
     }
     
     var body: some View {
-        Button(action: onEdit) {
+        Button(action: onTap) {
             HStack(spacing: 0) {
-                // City
-                StatusItem(icon: "location.fill", text: currentCity)
-                
-                Divider()
-                    .frame(height: 20)
-                    .padding(.horizontal, 16)
-                    .opacity(0.3)
-                
-                // Weather (Mock)
-                StatusItem(icon: "cloud.sun.fill", text: "22°C")
-                
-                Divider()
-                    .frame(height: 20)
-                    .padding(.horizontal, 16)
-                    .opacity(0.3)
-                
-                // Time
-                StatusItem(icon: currentTimePeriod.icon, text: currentTimePeriod.rawValue)
+                StatusItem(icon: "location.fill", text: currentCity, color: .blue)
+                Spacer()
+                StatusItem(icon: "cloud.fill", text: "22°C", color: .cyan) // Mock
+                Spacer()
+                StatusItem(icon: currentTimePeriod.icon, text: currentTimePeriod.rawValue, color: .orange)
             }
-            .padding(.vertical, 16)
-            .padding(.horizontal, 20)
-            .background(
-                RoundedRectangle(cornerRadius: 20)
-                    .fill(AppTheme.Colors.surface.opacity(0.5))
-                    .shadow(color: Color.black.opacity(0.03), radius: 10, x: 0, y: 2)
-            )
+            .frame(maxWidth: .infinity)
         }
         .buttonStyle(.plain)
     }
     
-    private struct StatusItem: View {
+    struct StatusItem: View {
         let icon: String
         let text: String
+        let color: Color
         
         var body: some View {
             HStack(spacing: 6) {
                 Image(systemName: icon)
                     .font(.system(size: 14))
-                    .foregroundStyle(AppTheme.Colors.accentPrimary)
-                
+                    .foregroundStyle(color)
                 Text(text)
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(AppTheme.Colors.textSecondary)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Color.primary.opacity(0.8))
             }
         }
     }
 }
 
-// MARK: - 3. Focus Areas View
+// MARK: - 3. Statistics View
 
-private struct FocusAreasView: View {
-    @Bindable var progress: UserProgress
+private struct StatisticsView: View {
+    let progress: UserProgress
+    let onTap: () -> Void
     
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Focus Areas")
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(AppTheme.Colors.textPrimary)
-            
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) {
-                    ForEach(FocusCategory.allCases) { category in
-                        let isSelected = progress.preferences.contains(category.rawValue)
-                        
-                        Button {
-                            toggleCategory(category.rawValue)
-                        } label: {
-                            HStack(spacing: 6) {
-                                Text(category.emoji)
-                                Text(category.rawValue)
-                            }
-                            .font(.system(size: 13, weight: .medium))
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 10)
-                            .background(
-                                Capsule()
-                                    .fill(isSelected ? AppTheme.Colors.accentPrimary.opacity(0.15) : Color.clear)
-                            )
-                            .overlay(
-                                Capsule()
-                                    .stroke(isSelected ? Color.clear : AppTheme.Colors.textTertiary.opacity(0.3), lineWidth: 1)
-                            )
-                            .foregroundStyle(isSelected ? AppTheme.Colors.accentPrimary : AppTheme.Colors.textSecondary)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
+        Button(action: onTap) {
+            HStack(spacing: 0) {
+                StatItem(value: "\(progress.completedTasksCount)", label: "Completed")
+                
+                ThinDivider()
+                
+                StatItem(value: "\(progress.badges.count)", label: "Badges")
+                
+                ThinDivider()
+                
+                StatItem(value: "\(progress.currentLevel)", label: "Level")
             }
+        }
+        .buttonStyle(.plain)
+    }
+    
+    struct StatItem: View {
+        let value: String
+        let label: String
+        
+        var body: some View {
+            VStack(spacing: 4) {
+                Text(value)
+                    .font(.system(size: 26, weight: .medium, design: .rounded)) // 24-28pt
+                    .foregroundStyle(Color.primary)
+                
+                Text(label)
+                    .font(.system(size: 12, weight: .regular))
+                    .foregroundStyle(Color.gray.opacity(0.6))
+            }
+            .frame(maxWidth: .infinity)
         }
     }
     
-    private func toggleCategory(_ category: String) {
-        if let index = progress.preferences.firstIndex(of: category) {
-            progress.preferences.remove(at: index)
-        } else {
-            progress.preferences.append(category)
+    struct ThinDivider: View {
+        var body: some View {
+            Rectangle()
+                .fill(Color.gray.opacity(0.2))
+                .frame(width: 0.5) // Extremely thin
+                .frame(height: 32)
         }
     }
 }
@@ -320,26 +382,19 @@ private struct FocusAreasView: View {
 
 private struct HighlightMomentsView: View {
     let progress: UserProgress
+    let onTap: () -> Void
     
-    // Merge tasks and badges into a single timeline model
     struct TimelineItem: Identifiable {
         let id = UUID()
         let title: String
         let time: Date
-        let icon: String
         let description: String
-        let type: ItemType
-        
-        enum ItemType {
-            case task
-            case badge
-        }
     }
     
     var timelineItems: [TimelineItem] {
         var items: [TimelineItem] = []
         
-        // Recent tasks
+        // Recent tasks (Top 3)
         let recentTasks = progress.activeTasks
             .filter { $0.isCompleted }
             .sorted { ($0.completedAt ?? Date()) > ($1.completedAt ?? Date()) }
@@ -349,13 +404,11 @@ private struct HighlightMomentsView: View {
             items.append(TimelineItem(
                 title: task.title,
                 time: task.completedAt ?? Date(),
-                icon: "checkmark.circle.fill",
-                description: task.taskDescription,
-                type: .task
+                description: task.taskDescription
             ))
         }
         
-        // Recent badges
+        // Recent badges (Top 2)
         let recentBadges = progress.badges
             .sorted { $0.unlockedAt > $1.unlockedAt }
             .prefix(2)
@@ -364,26 +417,29 @@ private struct HighlightMomentsView: View {
             items.append(TimelineItem(
                 title: "获得徽章：\(badge.name)",
                 time: badge.unlockedAt,
-                icon: badge.iconName,
-                description: badge.badgeDescription,
-                type: .badge
+                description: badge.badgeDescription
             ))
         }
         
-        // Sort by time descending
         return items.sorted { $0.time > $1.time }
     }
     
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text("Highlights")
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(AppTheme.Colors.textPrimary)
+            Button(action: onTap) {
+                HStack {
+                    Text("Highlights")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(Color.primary)
+                    Spacer()
+                }
+            }
+            .buttonStyle(.plain)
             
             if timelineItems.isEmpty {
-                Text("暂无高光时刻，快去完成一些任务吧！")
+                Text("暂无高光时刻")
                     .font(.system(size: 14))
-                    .foregroundStyle(AppTheme.Colors.textTertiary)
+                    .foregroundStyle(Color.gray.opacity(0.5))
                     .padding(.vertical, 20)
             } else {
                 VStack(alignment: .leading, spacing: 0) {
@@ -395,51 +451,44 @@ private struct HighlightMomentsView: View {
         }
     }
     
-    private struct TimelineRow: View {
+    struct TimelineRow: View {
         let item: TimelineItem
         let isLast: Bool
         
         var body: some View {
             HStack(alignment: .top, spacing: 16) {
-                // Time Line
+                // Timeline Graphics
                 VStack(spacing: 0) {
                     Circle()
-                        .fill(AppTheme.Colors.accentPrimary)
+                        .fill(Color.black.opacity(0.6)) // 60% Black
                         .frame(width: 8, height: 8)
-                        .background(
-                            Circle()
-                                .fill(AppTheme.Colors.accentPrimary.opacity(0.2))
-                                .frame(width: 16, height: 16)
-                        )
+                        .padding(.top, 6)
                     
                     if !isLast {
                         Rectangle()
-                            .fill(AppTheme.Colors.textTertiary.opacity(0.2))
-                            .frame(width: 1)
-                            .frame(minHeight: 60)
+                            .fill(Color.black.opacity(0.2)) // 20% Black
+                            .frame(width: 1) // Thin line
+                            .frame(minHeight: 50)
+                            .padding(.top, 4)
                     }
                 }
-                .padding(.top, 6)
+                .frame(width: 16)
                 
                 // Content
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text(item.title)
-                            .font(.system(size: 16, weight: .medium))
-                            .foregroundStyle(AppTheme.Colors.textPrimary)
-                        
-                        Spacer()
-                        
-                        Text(formatDate(item.time))
-                            .font(.system(size: 12))
-                            .foregroundStyle(AppTheme.Colors.textTertiary)
-                    }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(item.title)
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Color.primary) // Primary color
+                    
+                    Text(formatDate(item.time))
+                        .font(.system(size: 12))
+                        .foregroundStyle(Color.gray.opacity(0.5)) // 50% Gray, below title
                     
                     Text(item.description)
-                        .font(.system(size: 13))
-                        .foregroundStyle(AppTheme.Colors.textSecondary)
+                        .font(.system(size: 14))
+                        .foregroundStyle(Color.gray.opacity(0.7)) // 70% Gray
                         .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 4)
                 }
                 .padding(.bottom, isLast ? 0 : 24)
             }
@@ -456,58 +505,55 @@ private struct HighlightMomentsView: View {
 // MARK: - 5. Report Generator View
 
 private struct ReportGeneratorView: View {
+    let onGenerateDaily: () -> Void
+    let onGenerateWeekly: () -> Void
+    
     var body: some View {
         HStack(spacing: 16) {
-            ReportButton(
+            ReportCard(
                 title: "生成今日报告",
-                subtitle: "任务 • 心情 • 摘要",
-                icon: "doc.text.fill",
-                color: Color.blue.opacity(0.1),
-                accent: Color.blue
+                subtitle: "Today's Summary",
+                icon: "doc.text",
+                action: onGenerateDaily
             )
             
-            ReportButton(
+            ReportCard(
                 title: "生成本周回顾",
-                subtitle: "高光 • 统计 • 关键词",
-                icon: "chart.bar.fill",
-                color: Color.purple.opacity(0.1),
-                accent: Color.purple
+                subtitle: "Weekly Review",
+                icon: "chart.bar",
+                action: onGenerateWeekly
             )
         }
     }
     
-    private struct ReportButton: View {
+    struct ReportCard: View {
         let title: String
         let subtitle: String
         let icon: String
-        let color: Color
-        let accent: Color
+        let action: () -> Void
         
         var body: some View {
-            Button {
-                // Action placeholder
-            } label: {
+            Button(action: action) {
                 VStack(alignment: .leading, spacing: 12) {
                     Image(systemName: icon)
-                        .font(.system(size: 24))
-                        .foregroundStyle(accent)
+                        .font(.system(size: 20))
+                        .foregroundStyle(Color.primary)
                     
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 2) {
                         Text(title)
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(AppTheme.Colors.textPrimary)
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(Color.primary)
                         
                         Text(subtitle)
                             .font(.system(size: 11))
-                            .foregroundStyle(AppTheme.Colors.textTertiary)
+                            .foregroundStyle(Color.gray.opacity(0.6))
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
-                .background(
-                    RoundedRectangle(cornerRadius: 16)
-                        .fill(color)
-                )
+                .background(Color.white)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .shadow(color: Color.black.opacity(0.05), radius: 10, x: 0, y: 4) // Light shadow
             }
             .buttonStyle(.plain)
         }

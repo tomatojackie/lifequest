@@ -12,7 +12,7 @@ protocol TaskWeightable {
 // MARK: - Models
 
 /// 任务场景类型
-enum TaskSceneType: String, Codable {
+enum TaskSceneType: String, Codable, Hashable {
     case indoor
     case outdoor
     case neutral // 室内外皆可，不受天气影响

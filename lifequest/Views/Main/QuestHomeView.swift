@@ -100,9 +100,14 @@ struct QuestHomeView: View {
     private func completeTask(_ task: ActiveTask) {
         guard !task.isCompleted else { return }
         
-        withAnimation(.easeOut(duration: 0.5)) {
+        withAnimation(.spring) {
             task.isCompleted = true
             task.completedAt = Date()
+            
+            // 捕捉完成时的环境信息
+            let context = ContextMonitor.shared.currentContext
+            task.completedLocation = context.city
+            task.completedWeather = context.weatherCondition.rawValue
         }
         
         // 触发震动

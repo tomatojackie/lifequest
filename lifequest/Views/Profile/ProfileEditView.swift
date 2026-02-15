@@ -14,10 +14,7 @@ struct ProfileEditView: View {
     // Predefined Styles
     private let availableStyles = [
         "避世诗人",
-        "铁血教官",
-        "城市漫游者",
-        "心灵修行者",
-        "暗夜骑士"
+        "铁血教练"
     ]
     
     var body: some View {
@@ -73,6 +70,25 @@ struct ProfileEditView: View {
                     }
                     .pickerStyle(.navigationLink)
                 }
+                
+                // Section 4: Personal Tags
+                Section(header: Text("个人标签")) {
+                    ForEach(FocusCategory.allCases) { category in
+                        Button {
+                            toggleCategory(category)
+                        } label: {
+                            HStack {
+                                Text("\(category.emoji) \(category.rawValue)")
+                                    .foregroundStyle(AppTheme.Colors.textPrimary)
+                                Spacer()
+                                if userProgress.preferences.contains(category.rawValue) {
+                                    Image(systemName: "checkmark")
+                                        .foregroundStyle(AppTheme.Colors.accentPrimary)
+                                }
+                            }
+                        }
+                    }
+                }
             }
             .navigationTitle("编辑资料")
             .navigationBarTitleDisplayMode(.inline)
@@ -91,6 +107,14 @@ struct ProfileEditView: View {
                     }
                 }
             }
+        }
+    }
+    
+    private func toggleCategory(_ category: FocusCategory) {
+        if userProgress.preferences.contains(category.rawValue) {
+            userProgress.preferences.removeAll { $0 == category.rawValue }
+        } else {
+            userProgress.preferences.append(category.rawValue)
         }
     }
 }

@@ -90,6 +90,11 @@ struct QuestListView: View {
         withAnimation {
             task.isCompleted = true
             task.completedAt = Date()
+            
+            // 捕捉完成时的环境信息
+            let context = ContextMonitor.shared.currentContext
+            task.completedLocation = context.city
+            task.completedWeather = context.weatherCondition.rawValue
         }
         
         // 奖励结算

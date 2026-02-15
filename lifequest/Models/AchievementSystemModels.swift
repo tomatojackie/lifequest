@@ -16,6 +16,10 @@ final class ActiveTask {
     var sourceTarotTaskID: UUID? // 关联原始塔罗牌任务
     var categoryRaw: String? // 新增：任务分类 (对应 QuestCategory.rawValue)
     
+    // Context at completion
+    var completedLocation: String?
+    var completedWeather: String?
+    
     // 关联 UserProgress (反向关系)
     var userProgress: UserProgress?
     
@@ -27,7 +31,9 @@ final class ActiveTask {
         isCompleted: Bool = false,
         createdAt: Date = Date(),
         sourceTarotTaskID: UUID? = nil,
-        categoryRaw: String? = nil
+        categoryRaw: String? = nil,
+        completedLocation: String? = nil,
+        completedWeather: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -37,6 +43,8 @@ final class ActiveTask {
         self.createdAt = createdAt
         self.sourceTarotTaskID = sourceTarotTaskID
         self.categoryRaw = categoryRaw
+        self.completedLocation = completedLocation
+        self.completedWeather = completedWeather
     }
     
     // MARK: - Mocks

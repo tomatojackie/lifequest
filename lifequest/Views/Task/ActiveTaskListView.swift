@@ -87,6 +87,11 @@ struct ActiveTaskListView: View {
         task.isCompleted = true
         task.completedAt = Date()
         
+        // 捕捉完成时的环境信息
+        let context = ContextMonitor.shared.currentContext
+        task.completedLocation = context.city
+        task.completedWeather = context.weatherCondition.rawValue
+        
         // 2. 授予 XP & 3. 写入 XPTransaction
         // AchievementEngine 已经处理了 UserProgress 更新、检查升级、解锁勋章、写入 Transaction
         if let engine = achievementEngine {

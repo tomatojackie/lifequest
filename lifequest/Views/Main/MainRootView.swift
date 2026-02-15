@@ -32,7 +32,7 @@ struct MainRootView: View {
             VStack {
                 Spacer()
                 TarotFloatingButton()
-                    .padding(.bottom, 20)
+                    .padding(.bottom, 10) // Moved down slightly
             }
             
             // 自定义分页指示器 (可选)
