@@ -4,7 +4,7 @@ import SwiftData
 
 /// 塔罗抽卡结果页
 /// 展示用户抽中的命运任务
-/// 优化交互流程：3D翻转 -> 空间展开 -> 信息流式加载
+/// 优化交互流程：使用 KeyframeAnimator 实现连贯的物理感应动效
 struct TarotResultView: View {
     // MARK: - Dependencies
     
@@ -18,17 +18,228 @@ struct TarotResultView: View {
         flowController.lastDrawnTarotTask
     }
     
-    // Animation States
-    @State private var viewState: ViewState = .initial
-    @Namespace private var animationNamespace
+    // MARK: - Animation State
     
-    enum ViewState {
-        case initial    // 卡牌居中，背面
-        case flipping   // 卡牌翻转中
-        case expanded   // 卡牌上移，信息展示
+    struct AnimationValues {
+        var scale: Double = 1.0
+        var verticalOffset: Double = 300 // 初始在底部 (300)
+        var rotation: Double = 0
+        var innerGlowOpacity: Double = 0
+        var blurRadius: Double = 0
+        var contentOpacity: Double = 0
     }
     
-    // MARK: - Private Methods
+    @State private var animationTrigger = false
+    
+    // MARK: - Body
+    
+    var body: some View {
+        if let task = task {
+            KeyframeAnimator(
+                initialValue: AnimationValues(),
+                trigger: animationTrigger
+            ) { values in
+                ZStack {
+                    // 1. Dynamic Atmosphere Background
+                    // 背景联动: 随着卡牌翻转，背景产生模糊度变化
+                    backgroundLayer(task: task)
+                        .blur(radius: values.blurRadius)
+                        .animation(.easeInOut(duration: 0.5), value: values.blurRadius)
+                    
+                    VStack(spacing: 0) {
+                        // Top Spacer for final layout
+                        // 使用固定高度 Spacer 确保顶部空间，避免被灵动岛遮挡
+                        Spacer().frame(height: 95)
+                        
+                        // Card Container
+                        // 解决闪烁与衔接: 使用 ZStack 包含牌面和牌背
+                        ZStack {
+                            // Back (Pattern)
+                            CardBackView()
+                                .frame(width: 240, height: 400) // Fixed aspect ratio
+                                .rotation3DEffect(
+                                    .degrees(0), 
+                                    axis: (x: 0.0, y: 1.0, z: 0.0)
+                                )
+                                // 模拟 backfaceVisibility: 旋转小于 90 度时显示背面
+                                .opacity(values.rotation < 90 ? 1 : 0) 
+                            
+                            // Front (Content)
+                            CardFrontView(task: task, style: PersonalityStyleAdapter(type: .default))
+                                .frame(width: 240, height: 400)
+                                .rotation3DEffect(
+                                    .degrees(180), 
+                                    axis: (x: 0.0, y: 1.0, z: 0.0)
+                                )
+                                // 模拟 backfaceVisibility: 旋转大于等于 90 度时显示正面
+                                .opacity(values.rotation >= 90 ? 1 : 0)
+                                
+                            // Inner Glow (Flash at 90 deg)
+                            // 视觉高级感: 动态光泽
+                            RoundedRectangle(cornerRadius: 16)
+                                .strokeBorder(Color.white, lineWidth: 2)
+                                .background(Color.white.opacity(0.2))
+                                .opacity(values.innerGlowOpacity)
+                                .blendMode(.plusLighter)
+                                .frame(width: 240, height: 400)
+                        }
+                        // 统一旋转容器
+                        .rotation3DEffect(
+                            .degrees(values.rotation),
+                            axis: (x: 0.0, y: 1.0, z: 0.0),
+                            perspective: 0.6
+                        )
+                        .scaleEffect(values.scale)
+                        .offset(y: values.verticalOffset)
+                        .shadow(
+                            color: Color.black.opacity(0.1),
+                            radius: 15,
+                            x: 0,
+                            y: 5
+                        )
+                        
+                        // Information Flow
+                        if animationTrigger {
+                            contentInfoLayer(task: task)
+                                .opacity(values.contentOpacity)
+                                .offset(y: (1 - values.contentOpacity) * 20)
+                            
+                            Spacer() // Bottom spacer to center content
+                        } else {
+                            Spacer()
+                        }
+                    }
+                    .padding(.bottom, 20)
+                }
+            } keyframes: { _ in
+                // 1. Single Timeline
+                // Total duration approx 0.8s - 1.0s
+                
+                KeyframeTrack(\.verticalOffset) {
+                    // Fly up from bottom (300 -> 0)
+                    SpringKeyframe(0, duration: 0.8, spring: .init(response: 0.6, dampingRatio: 0.8))
+                }
+                
+                KeyframeTrack(\.scale) {
+                    // 1 -> 0.97 -> 1 (Subtle scale during flip)
+                    LinearKeyframe(1.0, duration: 0.1)
+                    CubicKeyframe(0.97, duration: 0.35) // Scale down mid-flip
+                    CubicKeyframe(1.0, duration: 0.35) // Scale back up
+                }
+                
+                KeyframeTrack(\.rotation) {
+                    LinearKeyframe(0, duration: 0.1) // Slight delay
+                    // Flip 0 -> 180 (Duration 0.7s, easeInOut)
+                    CubicKeyframe(180, duration: 0.7)
+                }
+                
+                KeyframeTrack(\.innerGlowOpacity) {
+                    LinearKeyframe(0, duration: 0.1)
+                    // Flash at 90 deg (approx 0.1 + 0.35 = 0.45s)
+                    CubicKeyframe(0.6, duration: 0.35) 
+                    CubicKeyframe(0, duration: 0.35)
+                }
+                
+                KeyframeTrack(\.blurRadius) {
+                    LinearKeyframe(0, duration: 1.0)
+                }
+                
+                KeyframeTrack(\.contentOpacity) {
+                    LinearKeyframe(0, duration: 0.7) // Wait for flip
+                    CubicKeyframe(1.0, duration: 0.3) // Fade in content
+                }
+            }
+            .onAppear {
+                // Trigger animation
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                    animationTrigger = true
+                }
+            }
+        } else {
+            Color.black.ignoresSafeArea()
+        }
+    }
+    
+    // MARK: - Subviews & Helpers
+    
+    private func backgroundLayer(task: TarotTask) -> some View {
+        ZStack {
+            // Background - Pure White
+            Color.white.ignoresSafeArea()
+            
+            // Geometric Shapes - 3-5% Opacity
+            GeometricBackgroundView()
+                .opacity(0.04)
+        }
+    }
+    
+    private func contentInfoLayer(task: TarotTask) -> some View {
+        VStack(spacing: 24) {
+            Spacer().frame(height: 20)
+            
+            VStack(spacing: 8) {
+                Text(task.tarotSymbol.uppercased())
+                    .font(.caption)
+                    .fontWeight(.bold)
+                    .tracking(2)
+                    .foregroundStyle(.secondary)
+                
+                Text(task.title)
+                    .font(.system(size: 28, weight: .bold, design: .serif))
+                    .foregroundStyle(.primary)
+                    .multilineTextAlignment(.center)
+            }
+            
+            Text(task.description)
+                .font(.body)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 40)
+                .lineLimit(4)
+            
+            // Actions
+            VStack(spacing: 16) {
+                Button(action: acceptChallenge) {
+                    Text("Accept Destiny")
+                        .font(.headline)
+                        .fontWeight(.bold)
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity) // 修复按钮宽度
+                        .padding()
+                        .background(Color.black)
+                        .cornerRadius(16)
+                        .shadow(color: .black.opacity(0.2), radius: 8, x: 0, y: 4)
+                }
+                
+                if canReject {
+                    Button(action: rejectChallenge) {
+                        Text("Reject & Redraw")
+                            .font(.subheadline)
+                            .foregroundStyle(.red)
+                            .frame(maxWidth: .infinity)
+                            .padding()
+                            .background(
+                                RoundedRectangle(cornerRadius: 16)
+                                    .strokeBorder(Color.red.opacity(0.3), lineWidth: 1)
+                            )
+                    }
+                } else {
+                    Text("Daily Limit Reached")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(
+                            RoundedRectangle(cornerRadius: 16)
+                                .strokeBorder(Color.secondary.opacity(0.3), lineWidth: 1)
+                        )
+                }
+            }
+            .padding(.horizontal, 40)
+        }
+    }
+    
+    // MARK: - Logic
     
     private var canReject: Bool {
         guard let progress = userProgresses.first else { return true }
@@ -74,218 +285,7 @@ struct TarotResultView: View {
         flowController.goToMainHub()
     }
     
-    // MARK: - Body
-    
-    var body: some View {
-        ZStack {
-            // 1. Dynamic Atmosphere Background
-            backgroundLayer
-            
-            if let task = task {
-                VStack(spacing: 0) {
-                    // 2. Spatial Layout
-                    
-                    // Top Spacer: Shrinks when expanded
-                    Spacer()
-                        .frame(height: viewState == .expanded ? 60 : nil)
-                    
-                    // Card Area
-                    TarotCardView(
-                        task: task,
-                        isRevealed: viewState != .initial, // Flip trigger
-                        personalityType: .default
-                    )
-                    .frame(width: 240) // Fixed size for consistency
-                    // 3D Rotation handled inside TarotCardView
-                    // Spatial Expansion: Scale down slightly when moving up
-                    .scaleEffect(viewState == .expanded ? 0.9 : 1.0)
-                    .shadow(
-                        color: getThemeColor(for: task).opacity(viewState == .expanded ? 0.4 : 0.2),
-                        radius: viewState == .expanded ? 30 : 10,
-                        x: 0,
-                        y: 10
-                    )
-                    .onTapGesture {
-                        // Debug or interaction if needed
-                    }
-                    
-                    // Bottom Spacer or Content
-                    if viewState == .expanded {
-                        // 3. Information Flow
-                        contentInfoLayer(task: task)
-                            .transition(.move(edge: .bottom).combined(with: .opacity))
-                    } else {
-                        Spacer()
-                    }
-                }
-                .padding(.bottom, 30) // Safe area padding
-            }
-        }
-        .onAppear {
-            startAnimationSequence()
-        }
-    }
-    
-    // MARK: - Subviews
-    
-    private var backgroundLayer: some View {
-        ZStack {
-            // Base - Light background
-            Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
-            
-            // Dynamic Atmosphere Gradient
-            if let task = task {
-                ZStack {
-                    // Primary Glow
-                    RadialGradient(
-                        gradient: Gradient(colors: [
-                            getThemeColor(for: task).opacity(viewState == .initial ? 0.2 : 0.4),
-                            Color.clear
-                        ]),
-                        center: .top,
-                        startRadius: 20,
-                        endRadius: 600
-                    )
-                    
-                    // Secondary Ambient Light
-                    RadialGradient(
-                        gradient: Gradient(colors: [
-                            Color.white.opacity(0.6),
-                            Color.clear
-                        ]),
-                        center: .center,
-                        startRadius: 100,
-                        endRadius: 500
-                    )
-                }
-                .ignoresSafeArea()
-                .blur(radius: 60) // Soften the gradient for atmosphere
-                .animation(.easeInOut(duration: 1.0), value: viewState)
-            }
-        }
-    }
-    
-    private func contentInfoLayer(task: TarotTask) -> some View {
-        VStack(spacing: 24) {
-            Spacer().frame(height: 20)
-            
-            // Title & Symbol
-            VStack(spacing: 8) {
-                Text(task.tarotSymbol.uppercased())
-                    .font(.caption)
-                    .fontWeight(.bold)
-                    .tracking(2)
-                    .foregroundStyle(.secondary)
-                    .opacity(0)
-                    .animation(.easeOut(duration: 0.5).delay(0.2), value: viewState) // Stagger 1
-                
-                Text(task.title)
-                    .font(.system(size: 28, weight: .bold, design: .serif))
-                    .foregroundStyle(.primary)
-                    .multilineTextAlignment(.center)
-            }
-            .transition(.push(from: .bottom))
-            
-            // Description
-            Text(task.description)
-                .font(.body)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 40)
-                .lineLimit(4)
-                .transition(.push(from: .bottom))
-            
-            // Stats Grid
-            HStack(spacing: 40) {
-                statItem(icon: "star.fill", value: "\(task.xp)", label: "XP", color: .orange)
-                statItem(icon: "flame.fill", value: task.difficultyLabel, label: "DIFFICULTY", color: .red)
-            }
-            .padding(.vertical, 10)
-            .background(
-                RoundedRectangle(cornerRadius: 16)
-                    .fill(Color.white)
-                    .shadow(color: .black.opacity(0.05), radius: 10, x: 0, y: 5)
-            )
-            .transition(.scale.combined(with: .opacity))
-            
-            Spacer()
-            
-            // Actions
-            VStack(spacing: 16) {
-                Button(action: acceptChallenge) {
-                    Text("Accept Destiny")
-                        .font(.headline)
-                        .fontWeight(.bold)
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                        .background(Color.black)
-                        .cornerRadius(16)
-                        .shadow(color: .black.opacity(0.2), radius: 8, x: 0, y: 4)
-                }
-                
-                if canReject {
-                    Button(action: rejectChallenge) {
-                        Text("Reject & Redraw")
-                            .font(.subheadline)
-                            .foregroundStyle(.red)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 12)
-                    }
-                } else {
-                    Text("Daily Limit Reached")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                }
-            }
-            .padding(.horizontal, 40)
-            .padding(.bottom, 20)
-        }
-    }
-    
-    private func statItem(icon: String, value: String, label: String, color: Color) -> some View {
-        VStack(spacing: 4) {
-            Image(systemName: icon)
-                .font(.title2)
-                .foregroundStyle(color)
-            
-            Text(value)
-                .font(.headline)
-                .fontWeight(.bold)
-            
-            Text(label)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .fontWeight(.semibold)
-        }
-        .frame(width: 80)
-    }
-    
-    // MARK: - Logic & Animation
-    
-    private func startAnimationSequence() {
-        // Step 1: Initial Delay (Card enters centered, face down)
-        // Already at .initial state
-        
-        // Step 2: Flip (0.2s delay - Snappier)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-            withAnimation(.spring(response: 0.6, dampingFraction: 0.7)) {
-                viewState = .flipping
-            }
-            
-            // Step 3: Expand & Flow (Wait for flip to halfway)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-                withAnimation(.spring(response: 0.7, dampingFraction: 0.8)) {
-                    viewState = .expanded
-                }
-            }
-        }
-    }
-    
     private func getThemeColor(for task: TarotTask) -> Color {
-        // Simple mapping logic
         if task.tarotSymbol.contains("Sun") { return .orange }
         if task.tarotSymbol.contains("Moon") { return .purple }
         if task.tarotSymbol.contains("Star") { return .blue }
@@ -294,7 +294,6 @@ struct TarotResultView: View {
     }
 }
 
-// MARK: - Preview
 #Preview {
     TarotResultView()
 }

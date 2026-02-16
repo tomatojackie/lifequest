@@ -23,38 +23,30 @@ struct TarotDrawView: View {
     
     var body: some View {
         ZStack {
-            // 背景 - 使用更纯净的浅色背景，去除深色光晕
-            LinearGradient(
-                colors: [Color(uiColor: .systemGroupedBackground), Color(uiColor: .secondarySystemGroupedBackground)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
+            // 背景 - 纯白 + 神秘几何
+            Color.white
+                .ignoresSafeArea()
             
-            // 极简光效 (可选，更淡雅)
-            RadialGradient(
-                gradient: Gradient(colors: [Color.white.opacity(0.8), Color.clear]),
-                center: .top,
-                startRadius: 100,
-                endRadius: 600
-            )
-            .ignoresSafeArea()
-            .opacity(0.6)
+            // 极低透明度几何神秘图形
+            GeometricBackgroundView()
+                .opacity(0.04) // 3-5% opacity
             
             VStack {
                 // 顶部标题
                 if coordinator.phase == .idle {
                     Text("Draw Your Fate")
-                        .font(.system(size: 28, weight: .bold, design: .serif))
-                        .foregroundColor(.primary)
+                        .font(.system(size: 24, weight: .semibold, design: .serif)) // 更克制的字体
+                        .foregroundColor(Color(hex: "1C1C1E"))
+                        .tracking(2)
                         .transition(.move(edge: .top).combined(with: .opacity))
-                        .padding(.top, 50)
+                        .padding(.top, 60)
                 } else if case .revealing = coordinator.phase {
                     Text("Fate Revealed")
-                        .font(.system(size: 28, weight: .bold, design: .serif))
-                        .foregroundColor(.primary)
+                        .font(.system(size: 24, weight: .semibold, design: .serif))
+                        .foregroundColor(Color(hex: "1C1C1E"))
+                        .tracking(2)
                         .transition(.move(edge: .top).combined(with: .opacity))
-                        .padding(.top, 50)
+                        .padding(.top, 60)
                 }
                 
                 Spacer()
@@ -65,15 +57,26 @@ struct TarotDrawView: View {
                         // 初始状态：显示牌堆背面
                         TarotCardBackView()
                             .frame(width: 180, height: 300)
-                            .shadow(color: .black.opacity(0.2), radius: 10, x: 0, y: 5)
+                            // 叠加时微错位 2–4px, 轻微旋转 1–3°, 阴影柔和
+                            .rotationEffect(.degrees(-2))
+                            .offset(x: -3, y: -2)
+                            .background(
+                                TarotCardBackView()
+                                    .frame(width: 180, height: 300)
+                                    .rotationEffect(.degrees(1))
+                                    .offset(x: 2, y: 3)
+                                    .opacity(0.8)
+                            )
+                            .shadow(color: Color.black.opacity(0.1), radius: 8, x: 0, y: 4)
                             .onTapGesture {
                                 startDrawing()
                             }
                         
-                        Text("Tap Deck to Draw")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                            .padding(.top, 320)
+                        Text("Tap to Shuffle")
+                            .font(.system(size: 12, weight: .medium, design: .monospaced))
+                            .tracking(1)
+                            .foregroundColor(Color.gray)
+                            .padding(.top, 340)
                     } else {
                         // 抽卡动画区域
                         cardsLayer
@@ -94,7 +97,6 @@ struct TarotDrawView: View {
         }
         .onAppear {
             // 预加载卡组
-            // 这里使用 Mock 数据，实际应从 TaskManager 获取
             deckEngine.loadDeck(TarotTask.mocks, context: contextMonitor.currentContext)
         }
     }
@@ -102,9 +104,7 @@ struct TarotDrawView: View {
     // MARK: - Subviews
     
     private var cardsLayer: some View {
-        let spacing: CGFloat = coordinator.phase == .shuffling ? -180 : -30
-        
-        return ZStack {
+        ZStack {
             if case .revealing(let id) = coordinator.phase {
                 // 翻牌阶段：使用 ZStack 绝对定位确保居中
                 ForEach(Array(drawnTasks.enumerated()), id: \.element.id) { (index, task) in
@@ -119,6 +119,7 @@ struct TarotDrawView: View {
                         )
                         .frame(width: 180)
                         .scaleEffect(1.33) // 匹配 ResultView 的宽度 (180 * 1.33 ≈ 240)
+                        .offset(y: 180) // 移动到屏幕下方，模拟 ResultView 的起始位置
                         .zIndex(100)
                         .onTapGesture {
                             coordinator.returnToSelection()
@@ -127,22 +128,23 @@ struct TarotDrawView: View {
                     }
                 }
             } else {
-                // 其他阶段：使用 HStack 布局
-                HStack(spacing: spacing) {
+                // 洗牌与选牌阶段
+                ZStack {
                     ForEach(Array(drawnTasks.enumerated()), id: \.element.id) { (index, task) in
                         let isSelected = coordinator.selectedCardID == task.id
                         let isOther = coordinator.selectedCardID != nil && !isSelected
                         
                         TarotCardView(
                             task: task,
-                            isRevealed: false, // 只有选中时才在上方 ZStack 显示正面
+                            isRevealed: false,
                             namespace: animationNamespace,
                             matchedGeometryID: "card_\(task.id)"
                         )
                         .frame(width: 180)
+                        // 位置与旋转逻辑
                         .offset(x: getCardXOffset(index: index), y: getCardYOffset(index: index))
                         .rotationEffect(getCardRotation(index: index))
-                        .scaleEffect(isSelected ? 1.2 : (isOther ? 0.8 : 1.0))
+                        .scaleEffect(getCardScale(index: index, isSelected: isSelected, isOther: isOther))
                         .opacity(isOther ? coordinator.otherCardsOpacity : 1.0)
                         .zIndex(Double(index))
                         .onTapGesture {
@@ -165,125 +167,226 @@ struct TarotDrawView: View {
     }
     
     private func startDrawing() {
-        // 1. 抽取 3 张卡
         let cards = deckEngine.draw(count: 3, context: contextMonitor.currentContext)
         self.drawnTasks = cards
-        
-        // 2. 开始动画流程
         coordinator.startDrawing()
     }
     
-    /// 自动跳转到结果页
     private func navigateToResult() {
         if let selectedID = coordinator.selectedCardID,
            let task = drawnTasks.first(where: { $0.id == selectedID }) {
-            // 保存选中任务并跳转
             flowController.lastDrawnTarotTask = task
             flowController.goToTarotResult()
         }
     }
     
-    /// 计算卡牌 X 轴偏移 (用于选中时居中及洗牌抖动)
-    private func getCardXOffset(index: Int) -> CGFloat {
-        if case .shuffling = coordinator.phase {
-            // 洗牌时的随机 X 轴抖动
-            // 使用 index 和 shuffleTick 生成伪随机数，避免 UI 刷新闪烁
-            let seed = index * 100 + coordinator.shuffleTick * 13
-            let randomX = Double(seed % 30) - 15.0 // -15 ~ 15
-            return CGFloat(randomX)
-        }
-        
-        if case .revealing(let id) = coordinator.phase, drawnTasks[index].id == id {
-            // 选中卡牌居中逻辑
-            // 假设卡牌宽 180，间距 -30 (展开状态)
-            // 中心间距 = 180 - 30 = 150
-            // Index 0: -150 -> 需要 +150
-            // Index 1: 0    -> 需要 0
-            // Index 2: 150  -> 需要 -150
-            
-            let count = drawnTasks.count
-            let mid = Double(count - 1) / 2.0
-            let distance = 150.0 // 180 + (-30)
-            
-            let currentX = (Double(index) - mid) * distance
-            return CGFloat(-currentX)
-        }
-        return 0
-    }
+    // MARK: - Animation Logic
     
-    /// 计算卡牌 Y 轴偏移 (模拟扇形或入场动画)
-    private func getCardYOffset(index: Int) -> CGFloat {
+    private func getCardXOffset(index: Int) -> CGFloat {
+        let count = drawnTasks.count
+        let mid = Double(count - 1) / 2.0
+        let i = Double(index)
+        
         switch coordinator.phase {
-        case .idle: // 相当于 deckEntry
-            return 500 // 从底部飞入
         case .shuffling:
-            // 洗牌时的随机 Y 轴抖动
-            let seed = index * 77 + coordinator.shuffleTick * 19
-            let randomY = Double(seed % 40) - 20.0 // -20 ~ 20
-            return CGFloat(randomY)
-        case .readyToSelect: // 相当于 interaction
-            return 0
-        case .revealing(let id):
-            if drawnTasks[index].id == id {
-                return -50 // 选中卡牌上浮
+            switch coordinator.shuffleStage {
+            case .spread:
+                // 阶段1：展开 (左右展开)
+                // 间距稍微大一点
+                return CGFloat((i - mid) * 60.0)
+            case .interleave:
+                // 阶段2：交错 (卡牌交替移动)
+                // 基于 shuffleTick 模拟左右穿插
+                let tick = Double(coordinator.shuffleTick)
+                let direction = (index % 2 == 0) ? 1.0 : -1.0
+                let offset = direction * (tick.truncatingRemainder(dividingBy: 2) == 0 ? 10.0 : -10.0)
+                // 保持基本展开，加上微小交错
+                return CGFloat((i - mid) * 40.0) + CGFloat(offset)
+            case .collect:
+                // 阶段3：回收 (回到中心)
+                // 几乎重叠，微小错位
+                return CGFloat((i - mid) * 2.0)
+            default:
+                return 0
             }
-            return 0
+            
+        case .readyToSelect:
+            // 选牌阶段：均匀分布
+            return CGFloat((i - mid) * 110.0) // 间距 110
+            
+        case .revealing(let id):
+             if drawnTasks[index].id == id {
+                 // 选中卡牌居中
+                 // 之前逻辑保留
+                 return 0 // ZStack absolute center handles this mostly, but here for transition consistency
+             }
+             return 0
+             
         default:
             return 0
         }
     }
     
-    /// 计算卡牌旋转 (模拟扇形)
+    private func getCardYOffset(index: Int) -> CGFloat {
+        switch coordinator.phase {
+        case .idle:
+            return 500 // 从底部飞入
+            
+        case .shuffling:
+            switch coordinator.shuffleStage {
+            case .spread:
+                // 弧形展开
+                let mid = Double(drawnTasks.count - 1) / 2.0
+                let dist = abs(Double(index) - mid)
+                return CGFloat(dist * 10.0)
+            case .interleave:
+                return 0
+            case .collect:
+                return 0
+            default:
+                return 0
+            }
+            
+        case .readyToSelect:
+            return 0
+            
+        case .revealing(let id):
+            if drawnTasks[index].id == id {
+                return -50 // 选中卡牌上浮
+            }
+            return 0
+            
+        default:
+            return 0
+        }
+    }
+    
     private func getCardRotation(index: Int) -> Angle {
-        if case .shuffling = coordinator.phase {
-            // 洗牌时的随机旋转
-            let seed = index * 55 + coordinator.shuffleTick * 23
-            let randomAngle = Double(seed % 20) - 10.0 // -10 ~ 10 度
-            return .degrees(randomAngle)
-        }
-        
-        guard coordinator.phase != .idle else { return .degrees(0) }
-        
-        // 3张牌：左(-10)，中(0)，右(10)
         let count = drawnTasks.count
-        guard count > 1 else { return .degrees(0) }
-        
         let mid = Double(count - 1) / 2.0
-        let anglePerCard = 8.0 // 角度差
         
-        let angle = (Double(index) - mid) * anglePerCard
+        switch coordinator.phase {
+        case .shuffling:
+            switch coordinator.shuffleStage {
+            case .spread:
+                // 阶段1：旋转 ±8°
+                return .degrees((Double(index) - mid) * 8.0)
+            case .interleave:
+                // 阶段2：微小晃动
+                let tick = Double(coordinator.shuffleTick)
+                let base = (Double(index) - mid) * 2.0
+                let wobble = (index % 2 == 0 ? 1.0 : -1.0) * (tick.truncatingRemainder(dividingBy: 2) == 0 ? 2.0 : -2.0)
+                return .degrees(base + wobble)
+            case .collect:
+                // 阶段3：微小随机旋转 (1-3度)
+                // 使用 index 生成伪随机
+                let random = Double((index * 7) % 5) - 2.0
+                return .degrees(random)
+            default:
+                return .zero
+            }
+            
+        case .readyToSelect:
+            // 选牌阶段：扇形展开
+            return .degrees((Double(index) - mid) * 5.0)
+            
+        default:
+            return .zero
+        }
+    }
+    
+    private func getCardScale(index: Int, isSelected: Bool, isOther: Bool) -> CGFloat {
+        if isSelected { return 1.1 }
+        if isOther { return 0.9 }
         
-        // 选中时归正
-        if let selectedId = coordinator.selectedCardID, drawnTasks[index].id == selectedId {
-            return .degrees(0)
+        // 呼吸效果 (shuffling 阶段)
+        // 1 -> 0.97 -> 1
+        if case .shuffling = coordinator.phase {
+            switch coordinator.shuffleStage {
+            case .spread, .interleave:
+                return 0.97
+            case .collect:
+                return 1.0
+            default:
+                return 1.0
+            }
         }
         
-        return .degrees(angle)
+        return 1.0
+    }
+}
+
+/// 几何背景视图
+struct GeometricBackgroundView: View {
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width
+            let h = geo.size.height
+            let center = CGPoint(x: w * 0.5, y: h * 0.45)
+            let radius = w * 0.35
+            
+            ZStack {
+                // 1. 外圆 (Ritual Circle) - 极淡灰
+                Circle()
+                    .stroke(Color.black, lineWidth: 0.8)
+                    .frame(width: radius * 2)
+                    .position(center)
+                
+                // 2. 倒三角 (Mysterious Triangle) - 极淡紫
+                Path { path in
+                    // 顶点计算 (倒置等边三角形)
+                    // Point 1 (Bottom Tip)
+                    path.move(to: CGPoint(x: center.x, y: center.y + radius))
+                    // Point 2 (Top Left)
+                    path.addLine(to: CGPoint(
+                        x: center.x - radius * 0.866,
+                        y: center.y - radius * 0.5
+                    ))
+                    // Point 3 (Top Right)
+                    path.addLine(to: CGPoint(
+                        x: center.x + radius * 0.866,
+                        y: center.y - radius * 0.5
+                    ))
+                    path.closeSubpath()
+                }
+                .stroke(Color.purple, lineWidth: 0.8)
+                
+                // 3. 内圆 (Inner Void) - 极淡灰
+                Circle()
+                    .stroke(Color.black, lineWidth: 0.5)
+                    .frame(width: radius * 0.5)
+                    .position(center)
+                    
+                // 4. 星芒点缀 (Mystic Sparkles)
+                ForEach(0..<6) { i in
+                    let angle = Double(i) * 60.0 * .pi / 180.0
+                    let dist = radius * 1.2
+                    let x = center.x + cos(angle) * dist
+                    let y = center.y + sin(angle) * dist
+                    
+                    Image(systemName: "sparkle")
+                        .font(.system(size: 10, weight: .thin))
+                        .foregroundColor(i % 2 == 0 ? .purple.opacity(0.6) : .gray.opacity(0.6))
+                        .position(x: x, y: y)
+                }
+                
+                // 顶部点缀
+                Image(systemName: "moon.stars.fill")
+                    .font(.system(size: 14))
+                    .foregroundColor(.gray.opacity(0.4))
+                    .position(x: w * 0.5, y: h * 0.15)
+            }
+        }
     }
 }
 
 /// 简单的卡背占位符 (用于初始状态)
 private struct TarotCardBackView: View {
     var body: some View {
-        RoundedRectangle(cornerRadius: 12)
-            .fill(
-                LinearGradient(
-                    colors: [Color(hex: "1A0B2E"), Color.purple.opacity(0.3)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(Color.white.opacity(0.2), lineWidth: 1)
-            )
-            .overlay(
-                Image(systemName: "sparkles")
-                    .font(.largeTitle)
-                    .foregroundColor(.white.opacity(0.3))
-            )
+        CardBackView()
     }
 }
+
 
 // MARK: - Preview
 

@@ -17,9 +17,17 @@ final class TarotAnimationCoordinator: ObservableObject {
         case completed         // 展示结果
     }
     
+    enum ShuffleStage: Equatable {
+        case none
+        case spread
+        case interleave
+        case collect
+    }
+    
     // MARK: - Published Properties
     
     @Published var phase: Phase = .idle
+    @Published var shuffleStage: ShuffleStage = .none
     @Published var selectedCardID: UUID?
     @Published var otherCardsOpacity: Double = 1.0
     @Published var shuffleTick: Int = 0 // 用于驱动洗牌动画的刷新
@@ -30,37 +38,58 @@ final class TarotAnimationCoordinator: ObservableObject {
     func startDrawing() {
         guard phase == .idle else { return }
         
-        // 1. 进入洗牌 (包含入场)
-        withAnimation(.spring(response: 0.6, dampingFraction: 0.7)) {
+        // 1. 进入洗牌模式
+        withAnimation {
             phase = .shuffling
         }
         
-        // 2. 模拟洗牌动画 (多次震动)
         Task {
-            // 震动 5 次
-            for _ in 0..<5 {
-                try? await Task.sleep(nanoseconds: 200_000_000) // 0.2s
+            // 阶段 1: 展开 (Spread)
+            // 左右展开, 旋转 ±8°, spring damping 0.7–0.85
+            await MainActor.run {
+                withAnimation(.spring(response: 0.6, dampingFraction: 0.8)) {
+                    shuffleStage = .spread
+                }
+            }
+            try? await Task.sleep(nanoseconds: 600_000_000) // 0.6s
+            
+            // 阶段 2: 交错 (Interleave)
+            // 卡牌交替移动, easeInOut
+            await MainActor.run {
+                shuffleStage = .interleave
+            }
+            
+            // 模拟交错动作 (多次)
+            for i in 0..<4 {
                 await MainActor.run {
                     withAnimation(.easeInOut(duration: 0.15)) {
-                        self.shuffleTick += 1
+                        self.shuffleTick = i
                     }
                     // 轻微触感
                     let generator = UIImpactFeedbackGenerator(style: .soft)
-                    generator.impactOccurred()
+                    generator.impactOccurred(intensity: 0.6)
                 }
+                try? await Task.sleep(nanoseconds: 150_000_000) // 0.15s
             }
             
-            // 等待最后一次动画完成
-            try? await Task.sleep(nanoseconds: 200_000_000)
-            
+            // 阶段 3: 回收 (Collect)
+            // 回到中心, 轻微弹性, 停顿 0.2s
             await MainActor.run {
-                // 触发 Haptic 提示准备就绪
+                withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) {
+                    shuffleStage = .collect
+                    shuffleTick = 0
+                }
+            }
+            try? await Task.sleep(nanoseconds: 400_000_000) // 0.4s
+            
+            // 准备就绪
+            await MainActor.run {
                 let generator = UIImpactFeedbackGenerator(style: .light)
                 generator.impactOccurred()
                 
-                withAnimation(.spring()) {
+                withAnimation(.spring(response: 0.6, dampingFraction: 0.8)) {
                     phase = .readyToSelect
-                    shuffleTick = 0 // 重置
+                    shuffleStage = .none
                 }
             }
         }

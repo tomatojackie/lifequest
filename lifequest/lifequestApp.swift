@@ -18,9 +18,9 @@ struct LifeQuestApp: App {
             LifeStoryRecord.self
         ])
         
-        // 使用自定义配置名称 "LifeQuest_v3" 以强制创建新数据库，避免开发过程中的 Schema 冲突
+        // 使用自定义配置名称 "LifeQuest_v4" 以强制创建新数据库，避免开发过程中的 Schema 冲突
         // 在正式发布时应使用正确的 SchemaMigrationPlan
-        let modelConfiguration = ModelConfiguration("LifeQuest_v3", schema: schema, isStoredInMemoryOnly: false)
+        let modelConfiguration = ModelConfiguration("LifeQuest_v4", schema: schema, isStoredInMemoryOnly: false)
 
         do {
             return try ModelContainer(for: schema, configurations: [modelConfiguration])

@@ -17,6 +17,10 @@ final class ActiveTask {
     var categoryRaw: String? // 新增：任务分类 (对应 QuestCategory.rawValue)
     var recordingText: String? // 新增：用户记录内容（如里程、聚会信息等）
     
+    // Timer Persistence
+    var startedAt: Date? // 任务开始时间
+    var duration: TimeInterval = 45 * 60 // 任务预期时长 (默认 45 * 60)
+    
     // Context at completion
     var completedLocation: String?
     var completedWeather: String?
@@ -34,6 +38,8 @@ final class ActiveTask {
         sourceTarotTaskID: UUID? = nil,
         categoryRaw: String? = nil,
         recordingText: String? = nil,
+        startedAt: Date? = nil,
+        duration: TimeInterval = 45 * 60,
         completedLocation: String? = nil,
         completedWeather: String? = nil
     ) {
@@ -46,6 +52,8 @@ final class ActiveTask {
         self.sourceTarotTaskID = sourceTarotTaskID
         self.categoryRaw = categoryRaw
         self.recordingText = recordingText
+        self.startedAt = startedAt
+        self.duration = duration
         self.completedLocation = completedLocation
         self.completedWeather = completedWeather
     }

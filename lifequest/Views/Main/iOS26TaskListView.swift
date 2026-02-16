@@ -12,6 +12,9 @@ struct iOS26TaskListView: View {
     @State private var tasks: [IntegratedTask] = []
     @State private var selectedTask: IntegratedTask?
     
+    // Dependencies
+    @Query private var userProgresses: [UserProgress]
+    
     var body: some View {
         NavigationStack {
             ZStack {
@@ -99,7 +102,29 @@ struct iOS26TaskListView: View {
             if let index = tasks.firstIndex(where: { $0.id == task.id }) {
                 tasks[index].phase = .completed
                 tasks[index].progress = 1.0
-                // In a real app, save to SwiftData context here
+                
+                // Update persistent store
+                if let sourceID = task.sourceTaskID {
+                    // Find ActiveTask
+                    let descriptor = FetchDescriptor<ActiveTask>(predicate: #Predicate { $0.id == sourceID })
+                    if let activeTask = try? modelContext.fetch(descriptor).first {
+                        activeTask.isCompleted = true
+                        activeTask.completedAt = Date()
+                        
+                        // Capture context
+                        let context = ContextMonitor.shared.currentContext
+                        activeTask.completedLocation = context.city
+                        activeTask.completedWeather = context.weatherCondition.rawValue
+                        
+                        // Grant XP
+                        if let userProgress = userProgresses.first {
+                            let engine = AchievementEngine(userProgress: userProgress)
+                            engine.grantXP(amount: activeTask.xpReward, source: "完成任务: \(activeTask.title)")
+                        }
+                        
+                        try? modelContext.save()
+                    }
+                }
             }
         }
     }

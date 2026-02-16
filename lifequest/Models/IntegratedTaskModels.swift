@@ -69,6 +69,10 @@ class IntegratedTask: Identifiable {
     // Persistence Link
     var sourceTaskID: UUID?
     
+    // Timer Persistence
+    var startedAt: Date?
+    var duration: TimeInterval
+    
     init(
         id: UUID = UUID(),
         title: String,
@@ -81,7 +85,9 @@ class IntegratedTask: Identifiable {
         steps: [TaskStep] = [],
         recordingText: String = "",
         metadata: TaskMetadata? = nil,
-        sourceTaskID: UUID? = nil
+        sourceTaskID: UUID? = nil,
+        startedAt: Date? = nil,
+        duration: TimeInterval = 45 * 60
     ) {
         self.id = id
         self.title = title
@@ -95,6 +101,8 @@ class IntegratedTask: Identifiable {
         self.recordingText = recordingText
         self.metadata = metadata
         self.sourceTaskID = sourceTaskID
+        self.startedAt = startedAt
+        self.duration = duration
     }
 }
 
@@ -202,7 +210,7 @@ class TaskFactory {
             title: activeTask.title,
             summary: activeTask.taskDescription,
             type: type,
-            phase: activeTask.isCompleted ? .completed : .preparation,
+            phase: activeTask.isCompleted ? .completed : (activeTask.startedAt != nil ? .execution : .preparation),
             progress: activeTask.isCompleted ? 1.0 : 0.0,
             xpReward: activeTask.xpReward,
             rarity: rarity,
@@ -212,7 +220,9 @@ class TaskFactory {
                 TaskStep(title: "Record", isCompleted: activeTask.isCompleted)
             ],
             recordingText: activeTask.recordingText ?? "",
-            sourceTaskID: activeTask.id
+            sourceTaskID: activeTask.id,
+            startedAt: activeTask.startedAt,
+            duration: activeTask.duration
         )
     }
 }
