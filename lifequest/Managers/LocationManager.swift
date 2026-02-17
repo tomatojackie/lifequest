@@ -88,7 +88,15 @@ final class LocationManager: NSObject {
         
         // 检查权限
         let status = locationManager.authorizationStatus
-        guard status == .authorizedWhenInUse || status == .authorizedAlways else {
+        let isAuthorized: Bool
+        
+        #if os(iOS)
+        isAuthorized = (status == .authorizedWhenInUse || status == .authorizedAlways)
+        #else
+        isAuthorized = (status == .authorizedAlways)
+        #endif
+        
+        guard isAuthorized else {
             errorMessage = "定位权限未授予"
             return
         }
@@ -128,8 +136,13 @@ final class LocationManager: NSObject {
             permissionStatus = .restricted
         case .denied:
             permissionStatus = .denied
+        #if os(iOS)
         case .authorizedAlways, .authorizedWhenInUse:
             permissionStatus = .authorized
+        #else
+        case .authorizedAlways:
+            permissionStatus = .authorized
+        #endif
         @unknown default:
             permissionStatus = .unknown
         }
@@ -183,45 +196,55 @@ final class LocationManager: NSObject {
 // MARK: - CLLocationManagerDelegate
 
 extension LocationManager: CLLocationManagerDelegate {
-    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        updatePermissionStatus(manager.authorizationStatus)
-        
-        if manager.authorizationStatus == .authorizedWhenInUse || manager.authorizationStatus == .authorizedAlways {
-            startMonitoring()
-        } else {
-            stopMonitoring()
+    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        Task { @MainActor in
+            self.updatePermissionStatus(manager.authorizationStatus)
+            
+            #if os(iOS)
+            let isAuthorized = manager.authorizationStatus == .authorizedWhenInUse || manager.authorizationStatus == .authorizedAlways
+            #else
+            let isAuthorized = manager.authorizationStatus == .authorizedAlways
+            #endif
+            
+            if isAuthorized {
+                self.startMonitoring()
+            } else {
+                self.stopMonitoring()
+            }
         }
     }
     
-    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let location = locations.last else { return }
         
         // 过滤无效数据
         guard location.horizontalAccuracy >= 0 else { return }
         
-        // 更新位置
-        self.lastLocation = location
-        print("LocationManager: 位置更新 - lat: \(location.coordinate.latitude), lon: \(location.coordinate.longitude)")
-        
-        // 触发反向地理编码
-        Task {
-            await reverseGeocode(location: location)
+        Task { @MainActor in
+            // 更新位置
+            self.lastLocation = location
+            print("LocationManager: 位置更新 - lat: \(location.coordinate.latitude), lon: \(location.coordinate.longitude)")
+            
+            // 触发反向地理编码
+            await self.reverseGeocode(location: location)
         }
     }
     
-    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        if let clError = error as? CLError {
-            switch clError.code {
-            case .denied:
-                errorMessage = "定位服务被拒绝"
-                stopMonitoring()
-            case .locationUnknown:
-                print("LocationManager: 当前位置未知")
-            default:
-                errorMessage = "定位错误: \(clError.localizedDescription)"
+    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        Task { @MainActor in
+            if let clError = error as? CLError {
+                switch clError.code {
+                case .denied:
+                    self.errorMessage = "定位服务被拒绝"
+                    self.stopMonitoring()
+                case .locationUnknown:
+                    print("LocationManager: 当前位置未知")
+                default:
+                    self.errorMessage = "定位错误: \(clError.localizedDescription)"
+                }
+            } else {
+                self.errorMessage = error.localizedDescription
             }
-        } else {
-            errorMessage = error.localizedDescription
         }
     }
 }

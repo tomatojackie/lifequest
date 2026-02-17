@@ -258,6 +258,7 @@ struct TaskCardView: View {
         case .reading: return "book.fill"
         case .running: return "figure.run"
         case .creative: return "paintpalette.fill"
+        case .music: return "music.note"
         case .general: return "star.fill"
         }
     }

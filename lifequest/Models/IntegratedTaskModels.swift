@@ -26,6 +26,7 @@ enum TaskType: String, Codable {
     case reading = "Reading"
     case running = "Running"
     case creative = "Creative"
+    case music = "Music"
 }
 
 enum TaskRarity: String, Codable {
@@ -192,6 +193,8 @@ class TaskFactory {
             type = .reading
         } else if activeTask.title.contains("Run") || activeTask.title.contains("Walk") {
             type = .running
+        } else if activeTask.title.contains("Music") || activeTask.title.contains("Listen") {
+            type = .music
         } else {
             type = .general
         }

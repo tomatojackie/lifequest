@@ -11,9 +11,7 @@ struct ScrollOffsetKey: PreferenceKey {
 }
 
 // MARK: - Constants
-private let kExpandedHeaderHeight: CGFloat = 300 // Reduced to tighten layout
-private let kCollapsedHeaderHeight: CGFloat = 110 
-private let kFabHeight: CGFloat = 80
+private let kHeroHeight: CGFloat = 280 // Reduced by ~30% from 380 to be more of a "Header Panel"
 
 // MARK: - Main View
 struct iOS26TaskDetailView: View {
@@ -28,129 +26,124 @@ struct iOS26TaskDetailView: View {
     
     // Timer State
     @State private var timeRemaining: TimeInterval = 45 * 60 // 45 minutes
+    @State private var elapsedTime: TimeInterval = 0 // For Stopwatch mode
     @State private var isTimerActive: Bool = false
     @State private var timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     
-    // Derived heights
-    private var headerHeight: CGFloat {
-        let height = kExpandedHeaderHeight + scrollOffset
-        return max(kCollapsedHeaderHeight, height)
-    }
-    
-    private var collapseProgress: Double {
-        let totalRange = kExpandedHeaderHeight - kCollapsedHeaderHeight
-        let current = headerHeight - kCollapsedHeaderHeight
-        return 1.0 - (current / totalRange)
+    // Timer Mode Logic
+    private var isTimeBound: Bool {
+        return task.type == .reading || task.type == .creative || task.type == .music
     }
     
     var body: some View {
         ZStack(alignment: .top) {
-            // 1. Background (Global Gradient)
-            ZStack {
-                LinearGradient(
-                    stops: [
-                        .init(color: Color(hex: "E0F7FA"), location: 0.0),   // Top Cyan
-                        .init(color: Color(hex: "F1F8E9"), location: 0.25),  // Hint of Green
-                        .init(color: .white, location: 0.6),                 // Fade to White
-                        .init(color: .white, location: 1.0)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                
-                // Optional: Aurora Blobs for depth (retained but subtle)
-                GeometryReader { proxy in
-                    ZStack {
-                        Circle()
-                            .fill(Color(hex: "B2DFDB").opacity(0.4))
-                            .blur(radius: 80)
-                            .offset(x: -proxy.size.width * 0.2, y: -proxy.size.height * 0.2)
-                    }
-                }
-            }
-            .ignoresSafeArea()
+            // 0. Global Background
+            Color(hex: "F8F9FA")
+                .ignoresSafeArea()
             
-            // 2. Scroll View
+            // 1. Unified Scroll View
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 0) {
-                    // Spacer for the sticky header
-                    Color.clear
-                        .frame(height: kExpandedHeaderHeight)
+                    // Hero Section (Functional Header)
+                    HeroSection(task: task, height: kHeroHeight)
                     
-                    // Scroll Offset Reader
-                    GeometryReader { proxy in
-                        Color.clear.preference(key: ScrollOffsetKey.self, value: proxy.frame(in: .named("scroll")).minY)
-                    }
-                    .frame(height: 0)
-                    
-                    // Content
+                    // Bento Grid Content
                     VStack(spacing: 24) {
                         TaskContentGrid(
                             task: task,
                             animation: animation,
                             timeRemaining: timeRemaining,
-                            isTimerActive: isTimerActive
+                            elapsedTime: elapsedTime,
+                            isTimerActive: isTimerActive,
+                            isTimeBound: isTimeBound
                         )
-                        .padding(.top, 0) // Reduced to tighten layout
-                        .padding(.bottom, 120) // Space for FAB
                     }
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 24) // Reduced gap
+                    .padding(.bottom, 120) // Space for FAB
                 }
             }
             .coordinateSpace(name: "scroll")
-            .onPreferenceChange(ScrollOffsetKey.self) { value in
-                self.scrollOffset = min(0, value)
-            }
-            .ignoresSafeArea()
-            
-            // 3. Immersive Sticky Header
-            ImmersiveHeaderView(
-                task: task,
-                height: headerHeight,
-                collapseProgress: collapseProgress,
-                onDismiss: { dismiss() }
-            )
             .ignoresSafeArea(edges: .top)
+            
+            // 2. Back Button (Overlay)
+            VStack {
+                HStack {
+                    Button(action: { dismiss() }) {
+                        Image(systemName: "arrow.left")
+                            .font(.system(size: 20, weight: .medium))
+                            .foregroundColor(.white.opacity(0.9))
+                            .padding(12)
+                            .background(.ultraThinMaterial, in: Circle())
+                    }
+                    .padding(.leading, 16)
+                    Spacer()
+                }
+                Spacer()
+            }
+            .padding(.top, 60)
             .zIndex(100)
             
-            // 4. Floating Action Button
+            // 3. Floating Action Button (Overlay)
             VStack {
                 Spacer()
                 FloatingActionButton(
                     task: task,
                     isTimerActive: isTimerActive,
+                    isTimeBound: isTimeBound,
+                    timeRemaining: timeRemaining,
                     action: handleFabAction
                 )
                 .padding(.bottom, 20)
             }
-            .zIndex(101)
+            .zIndex(99)
         }
         .onAppear {
-            // Initialize Timer if already running
-            if task.phase == .execution, let startedAt = task.startedAt {
-                let elapsed = Date().timeIntervalSince(startedAt)
-                timeRemaining = max(0, task.duration - elapsed)
-                isTimerActive = true
-            } else if task.phase == .preparation {
-                timeRemaining = task.duration
-            }
+            initializeTimer()
         }
         .onReceive(timer) { _ in
-            if isTimerActive {
-                if let startedAt = task.startedAt {
-                    let elapsed = Date().timeIntervalSince(startedAt)
+            handleTimerTick()
+        }
+    }
+    
+    // MARK: - Logic Helpers
+    private func initializeTimer() {
+        if task.phase == .execution, let startedAt = task.startedAt {
+            let elapsed = Date().timeIntervalSince(startedAt)
+            if isTimeBound {
+                timeRemaining = max(0, task.duration - elapsed)
+                if timeRemaining <= 0 {
+                    timeRemaining = 0
+                    isTimerActive = false
+                } else {
+                    isTimerActive = true
+                }
+            } else {
+                elapsedTime = elapsed
+                isTimerActive = true
+            }
+        } else if task.phase == .preparation {
+            if isTimeBound {
+                timeRemaining = task.duration
+            } else {
+                elapsedTime = 0
+            }
+        }
+    }
+    
+    private func handleTimerTick() {
+        if isTimerActive {
+            if let startedAt = task.startedAt {
+                let elapsed = Date().timeIntervalSince(startedAt)
+                
+                if isTimeBound {
                     timeRemaining = max(0, task.duration - elapsed)
-                    
                     if timeRemaining <= 0 {
                         timeRemaining = 0
                         isTimerActive = false
-                        // Optional: Auto-complete or notify
                     }
                 } else {
-                    // Fallback if startedAt is missing (shouldn't happen in execution)
-                    if timeRemaining > 0 {
-                        timeRemaining -= 1
-                    }
+                    elapsedTime = elapsed
                 }
             }
         }
@@ -160,30 +153,24 @@ struct iOS26TaskDetailView: View {
         withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) {
             switch task.phase {
             case .preparation:
-                // Start Quest
                 task.phase = .execution
                 task.startedAt = Date()
-                task.duration = 45 * 60 // Ensure duration is set
+                if isTimeBound {
+                    task.duration = max(task.duration, 60)
+                }
                 isTimerActive = true
                 updateActiveTaskStart()
             case .execution:
-                // Toggle Pause/Resume (Note: Real pause requires adjusting startedAt or duration, 
-                // but for now we just toggle the visual timer. 
-                // To support true pause, we'd need 'pausedAt' and 'accumulatedPauseDuration')
-                // For simplicity, we just stop the timer update but don't pause the 'wall clock' time 
-                // unless we implement full pause logic.
-                // Given the requirement "exit and return continue countdown", wall clock is better.
-                // So "Pause" here might be just a visual pause or we need to implement Pause logic.
-                // Assuming "Pause" is requested feature:
-                // If we want to pause the countdown, we need to shift startedAt when resuming.
-                // Let's keep it simple: Pause stops the visual timer, Resume re-syncs? 
-                // No, that jumps. 
-                // Correct Pause Logic:
-                // On Pause: Save pausedAt = Date()
-                // On Resume: shift = Date() - pausedAt; startedAt += shift.
-                // Since we don't have pausedAt in model yet, let's just let it run (Wall Clock Style)
-                // or just toggle the flag.
-                isTimerActive.toggle()
+                if isTimeBound {
+                    if timeRemaining <= 0 {
+                        task.phase = .recording
+                    } else {
+                        isTimerActive.toggle()
+                    }
+                } else {
+                    task.phase = .recording
+                    isTimerActive = false
+                }
             case .recording:
                 task.phase = .completed
                 completeActiveTask()
@@ -205,129 +192,134 @@ struct iOS26TaskDetailView: View {
     
     private func completeActiveTask() {
         guard let sourceID = task.sourceTaskID else { return }
-        
-        // Find ActiveTask
         let descriptor = FetchDescriptor<ActiveTask>(predicate: #Predicate { $0.id == sourceID })
         guard let activeTask = try? modelContext.fetch(descriptor).first else { return }
-        
         guard !activeTask.isCompleted else { return }
         
-        // Update ActiveTask
         activeTask.isCompleted = true
         activeTask.completedAt = Date()
         
-        // Capture context
         let context = ContextMonitor.shared.currentContext
         activeTask.completedLocation = context.city
         activeTask.completedWeather = context.weatherCondition.rawValue
         
-        // Grant XP using AchievementEngine
         if let userProgress = userProgresses.first {
             let engine = AchievementEngine(userProgress: userProgress)
             engine.grantXP(amount: activeTask.xpReward, source: "完成任务: \(activeTask.title)")
         }
         
-        // Save
         try? modelContext.save()
     }
 }
 
-// MARK: - Immersive Header
-struct ImmersiveHeaderView: View {
+// MARK: - Hero Section
+struct HeroSection: View {
     var task: IntegratedTask
     var height: CGFloat
-    var collapseProgress: Double
-    var onDismiss: () -> Void
     
     var body: some View {
-        ZStack(alignment: .top) {
-            // Note: Background is now handled globally by the parent view
-            // This ensures seamless integration with the content area.
-            
-            // Content Layer
-            ZStack(alignment: .top) {
-                // Expanded Content (Title, Summary, Tags)
-                if collapseProgress < 0.9 {
-                    VStack(spacing: 8) { // Tightened vertical spacing
-                        Spacer()
-                        
-                        // Title
-                        Text(task.title)
-                            .font(.system(size: 34, weight: .bold, design: .rounded))
-                            .foregroundColor(.black.opacity(0.85))
-                            .multilineTextAlignment(.center)
-                            .lineLimit(2)
-                            .padding(.horizontal, 24)
-                            .scaleEffect(1.0 - (collapseProgress * 0.3))
-                            .opacity(1.0 - (collapseProgress * 3.0))
-                        
-                        // Summary
-                        Text(task.summary)
-                            .font(.system(size: 16, weight: .medium, design: .default))
-                            .foregroundColor(.black.opacity(0.6))
-                            .multilineTextAlignment(.center)
-                            .lineLimit(2)
-                            .padding(.horizontal, 32)
-                            .opacity(1.0 - (collapseProgress * 4.0))
-                        
-                        // Tags (Capsule Style)
-                        HStack(spacing: 12) {
-                            TagView(icon: "tag.fill", text: task.type.rawValue)
-                            TagView(icon: "sparkles", text: "\(task.xpReward) XP")
-                            TagView(icon: "trophy.fill", text: task.rarity.rawValue)
-                        }
-                        .padding(.top, 4) // Reduced padding for tighter look
-                        .opacity(1.0 - (collapseProgress * 5.0))
-                        
-                        Spacer()
-                    }
-                    .padding(.top, 20) // Shifted up (reduced from 60)
-                    .frame(height: height)
-                }
-
-                // Nav Bar Area (Always visible, transforms)
-                ZStack {
-                    // Back Button
-                    HStack {
-                        Button(action: onDismiss) {
-                            Image(systemName: "arrow.left")
-                                .font(.system(size: 20, weight: .medium))
-                                .foregroundColor(.primary.opacity(0.7))
-                                .padding(12)
-                                .background(.ultraThinMaterial, in: Circle())
-                        }
-                        .padding(.leading, 16)
-                        Spacer()
-                    }
-                    
-                    // Collapsed Title (Fade in when scrolling up)
-                    Text(task.title)
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundColor(.primary)
-                        .opacity(collapseProgress > 0.8 ? 1 : 0)
-                        .offset(y: collapseProgress > 0.8 ? 0 : 10)
-                        .animation(.easeOut(duration: 0.2), value: collapseProgress)
-                }
-                .padding(.top, 50) // Status Bar approx
-                .frame(height: kCollapsedHeaderHeight)
-                // Add background only when collapsed for readability
-                .background(
-                    Rectangle()
-                        .fill(.ultraThinMaterial)
-                        .opacity(collapseProgress > 0.8 ? 1 : 0)
-                        .ignoresSafeArea(edges: .top)
+        ZStack(alignment: .bottom) {
+            // 1. Background (Rounded + Mesh Gradient + Melt Effect)
+            ZStack {
+                // Base Gradient
+                LinearGradient(
+                    colors: [
+                        Color(hex: "00695C"),
+                        Color(hex: "4DB6AC"),
+                        Color(hex: "A7FFEB")
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
                 )
+                
+                // Aurora Blobs
+                GeometryReader { proxy in
+                    ZStack {
+                        Circle()
+                            .fill(Color(hex: "80CBC4").opacity(0.4))
+                            .blur(radius: 60)
+                            .offset(x: -proxy.size.width * 0.2, y: -proxy.size.height * 0.2)
+                        
+                        Circle()
+                            .fill(Color(hex: "69F0AE").opacity(0.3))
+                            .blur(radius: 50)
+                            .offset(x: proxy.size.width * 0.3, y: proxy.size.height * 0.1)
+                    }
+                }
+                
+                // Subtle Noise
+                Rectangle()
+                    .fill(Color.black.opacity(0.02))
+                    .blendMode(.overlay)
+            }
+            // Mask for "Melting" effect at the bottom
+            .mask(
+                LinearGradient(
+                    stops: [
+                        .init(color: .black, location: 0.8),
+                        .init(color: .black.opacity(0.0), location: 1.0)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            )
+            .clipShape(
+                .rect(
+                    topLeadingRadius: 0,
+                    bottomLeadingRadius: 40,
+                    bottomTrailingRadius: 40,
+                    topTrailingRadius: 0
+                )
+            )
+            
+            // 2. Content
+            VStack(spacing: 8) {
+                Spacer()
+                
+                VStack(spacing: 8) {
+                    // Title
+                    Text(task.title)
+                        .font(.system(size: 34, weight: .bold, design: .rounded))
+                        .foregroundColor(.white.opacity(0.95))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .padding(.horizontal, 24)
+                    
+                    // Summary
+                    Text(task.summary)
+                        .font(.system(size: 16, weight: .medium, design: .default))
+                        .foregroundColor(.white.opacity(0.8))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .padding(.horizontal, 32)
+                    
+                    // Tags
+                    HStack(spacing: 12) {
+                        TagView(icon: "tag.fill", text: task.type.rawValue, isDark: true)
+                        TagView(icon: "sparkles", text: "\(task.xpReward) XP", isDark: true)
+                        TagView(icon: "trophy.fill", text: task.rarity.rawValue, isDark: true)
+                    }
+                    .padding(.top, 12)
+                }
+                .padding(.bottom, 40) // Raised up
+                // Interaction: Scroll Transition
+                .scrollTransition { content, phase in
+                    content
+                        .opacity(phase.isIdentity ? 1 : 0)
+                        .scaleEffect(phase.isIdentity ? 1 : 0.9)
+                        .blur(radius: phase.isIdentity ? 0 : 5)
+                }
             }
         }
         .frame(height: height)
-        .clipped() // Ensure content doesn't bleed during resize
     }
 }
 
-// Helper for Tags
+// MARK: - Tag View
 struct TagView: View {
     var icon: String
     var text: String
+    var isDark: Bool = false
     
     var body: some View {
         HStack(spacing: 6) {
@@ -339,9 +331,9 @@ struct TagView: View {
         }
         .padding(.vertical, 8)
         .padding(.horizontal, 16)
-        .background(.thinMaterial) // Glassmorphism
+        .background(isDark ? .ultraThinMaterial : .thinMaterial)
         .clipShape(Capsule())
-        .foregroundColor(.primary.opacity(0.7))
+        .foregroundColor(isDark ? .white.opacity(0.9) : .primary.opacity(0.7))
     }
 }
 
@@ -350,7 +342,9 @@ struct TaskContentGrid: View {
     var task: IntegratedTask
     var animation: Namespace.ID
     var timeRemaining: TimeInterval
+    var elapsedTime: TimeInterval
     var isTimerActive: Bool
+    var isTimeBound: Bool
     
     let columns = [
         GridItem(.flexible(), spacing: 16),
@@ -359,12 +353,14 @@ struct TaskContentGrid: View {
     
     var body: some View {
         LazyVGrid(columns: columns, spacing: 16) {
-            // 1. Timer & Todo List (Side-by-Side)
+            // 1. Timer & Todo List
             GridRow {
                 TimerCard(
                     timeRemaining: timeRemaining,
+                    elapsedTime: elapsedTime,
                     isActive: isTimerActive,
-                    phase: task.phase
+                    phase: task.phase,
+                    isTimeBound: isTimeBound
                 )
                 
                 TodoListCard(task: task)
@@ -383,13 +379,13 @@ struct TaskContentGrid: View {
                     BentoCard(
                         icon: "list.bullet",
                         title: "Steps",
-                        value: "\(task.steps.filter(\.isCompleted).count)/\(task.steps.count)",
+                        value: "\(task.steps.filter { $0.isCompleted }.count)/\(task.steps.count)",
                         color: .purple
                     )
                 }
             }
             
-            // 3. Recording/Summary (if applicable)
+            // 3. Recording
             if task.phase == .recording || task.phase == .completed {
                 GridRow {
                     RecordingView(task: task)
@@ -400,30 +396,38 @@ struct TaskContentGrid: View {
     }
 }
 
-// MARK: - Timer Card
+// MARK: - Timer Card (Refactored)
 struct TimerCard: View {
     var timeRemaining: TimeInterval
+    var elapsedTime: TimeInterval = 0
     var isActive: Bool
     var phase: TaskPhase
+    var isTimeBound: Bool = true
     
     private var timeString: String {
-        let minutes = Int(timeRemaining) / 60
-        let seconds = Int(timeRemaining) % 60
+        let time = isTimeBound ? timeRemaining : elapsedTime
+        let hours = Int(time) / 3600
+        let minutes = (Int(time) % 3600) / 60
+        let seconds = Int(time) % 60
+        
+        if hours > 0 {
+            return String(format: "%d:%02d:%02d", hours, minutes, seconds)
+        }
         return String(format: "%02d:%02d", minutes, seconds)
     }
     
     var body: some View {
         VStack {
             if phase == .execution {
-                // Active Timer Mode (Compact Grid Cell)
+                // Active Timer
                 VStack(spacing: 8) {
                     Text(timeString)
-                        .font(.system(size: 32, weight: .bold, design: .monospaced)) // Reduced size for grid
+                        .font(.system(size: 32, weight: .bold, design: .monospaced))
                         .minimumScaleFactor(0.8)
                         .foregroundColor(.primary)
                         .contentTransition(.numericText())
                     
-                    Text("Remaining")
+                    Text(isTimeBound ? "Remaining" : "Elapsed")
                         .font(.caption)
                         .foregroundColor(.secondary)
                     
@@ -434,58 +438,42 @@ struct TimerCard: View {
                             .shadow(color: .green.opacity(0.5), radius: 4)
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.vertical, 24)
-                .background(
-                    ZStack {
-                        Color.white.opacity(0.6)
-                        if isActive {
-                            RoundedRectangle(cornerRadius: 28)
-                                .stroke(Color.blue.opacity(0.1), lineWidth: 2)
-                        }
-                    }
-                )
-                .background(.ultraThinMaterial)
-                .clipShape(RoundedRectangle(cornerRadius: 28))
-                .shadow(color: .black.opacity(0.05), radius: 10, y: 5)
             } else {
-                // Static Duration Mode
-                VStack(spacing: 8) { // Changed to VStack with spacing
-                    Image(systemName: "clock.fill")
-                        .font(.system(size: 32)) // Larger icon
+                // Static
+                VStack(spacing: 8) {
+                    Image(systemName: isTimeBound ? "clock.fill" : "stopwatch.fill")
+                        .font(.system(size: 32))
                         .foregroundStyle(.blue)
                         .padding(12)
                         .background(Color.blue.opacity(0.1), in: Circle())
                     
                     VStack(spacing: 4) {
-                        Text("45m")
-                            .font(.system(size: 24, weight: .bold)) // Larger text
-                            .fontWeight(.bold)
+                        Text(isTimeBound ? "45m" : "Open")
+                            .font(.system(size: 24, weight: .bold))
                         
-                        Text("Duration")
+                        Text(isTimeBound ? "Duration" : "Goal")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color.white.opacity(0.8))
-                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .shadow(color: .black.opacity(0.05), radius: 10, x: 0, y: 5)
             }
         }
-        .frame(maxHeight: .infinity) // Ensure it fills the grid row height
-        .animation(.spring(response: 0.5, dampingFraction: 0.7), value: phase)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.vertical, 24)
+        .background(.ultraThinMaterial) // Minimalist background
+        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        // Removed borders and heavy shadows
     }
 }
 
-// MARK: - Todo List Card
+// MARK: - Todo List Card (Refactored)
 struct TodoListCard: View {
     @Bindable var task: IntegratedTask
     
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Todo List")
-                .font(.system(size: 18, weight: .semibold)) // Slightly smaller title
+                .font(.system(size: 18, weight: .semibold))
                 .padding(.horizontal, 4)
             
             VStack(spacing: 12) {
@@ -493,12 +481,9 @@ struct TodoListCard: View {
                     Text("No steps")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.leading, 4)
                 } else {
                     ForEach($task.steps) { $step in
                         HStack(spacing: 8) {
-                            // Custom Circle Checkbox
                             Button(action: {
                                 withAnimation(.snappy) {
                                     step.isCompleted.toggle()
@@ -510,7 +495,7 @@ struct TodoListCard: View {
                             }
                             
                             Text(step.title)
-                                .font(.subheadline) // Smaller font for grid
+                                .font(.subheadline)
                                 .strikethrough(step.isCompleted)
                                 .foregroundStyle(step.isCompleted ? .secondary : .primary)
                                 .lineLimit(1)
@@ -520,18 +505,16 @@ struct TodoListCard: View {
                     }
                 }
             }
-            Spacer() // Push content up
+            Spacer()
         }
         .padding(16)
-        .frame(maxWidth: .infinity, maxHeight: .infinity) // Fill cell
-        .background(Color.white.opacity(0.8))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.ultraThinMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .shadow(color: .black.opacity(0.05), radius: 10, x: 0, y: 5)
     }
 }
 
-// MARK: - Bento Card (Generic)
+// MARK: - Bento Card (Refactored)
 struct BentoCard: View {
     var icon: String
     var title: String
@@ -560,9 +543,8 @@ struct BentoCard: View {
         }
         .padding(16)
         .frame(minHeight: 120)
-        .background(Color.white.opacity(0.8))
+        .background(.ultraThinMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .shadow(color: .black.opacity(0.05), radius: 10, x: 0, y: 5)
     }
 }
 
@@ -570,6 +552,8 @@ struct BentoCard: View {
 struct FloatingActionButton: View {
     var task: IntegratedTask
     var isTimerActive: Bool
+    var isTimeBound: Bool
+    var timeRemaining: TimeInterval
     var action: () -> Void
     
     var body: some View {
@@ -586,23 +570,44 @@ struct FloatingActionButton: View {
             .padding(.horizontal, 32)
             .padding(.vertical, 16)
             .background(
-                LinearGradient(
-                    colors: buttonColors,
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
+                ZStack {
+                    // Blur Effect for button background
+                    Rectangle()
+                        .fill(.ultraThinMaterial)
+                        .opacity(0.3)
+                    
+                    LinearGradient(
+                        colors: buttonColors,
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                }
             )
             .clipShape(Capsule())
-            .shadow(color: buttonShadowColor.opacity(0.4), radius: 12, x: 0, y: 6)
+            .shadow(color: buttonShadowColor.opacity(0.3), radius: 12, x: 0, y: 6)
             .scaleEffect(isTimerActive ? 1.05 : 1.0)
             .animation(.spring(response: 0.3, dampingFraction: 0.6), value: isTimerActive)
         }
+        .padding(4)
+        .background(
+            // Outer Blur Glow
+            Capsule()
+                .fill(.ultraThinMaterial)
+                .shadow(color: .black.opacity(0.1), radius: 10)
+        )
+        .clipShape(Capsule())
     }
     
     private var buttonLabel: String {
         switch task.phase {
         case .preparation: return "Start Quest"
-        case .execution: return isTimerActive ? "Pause" : "Resume"
+        case .execution:
+            if isTimeBound {
+                if timeRemaining <= 0 { return "Complete Task" }
+                return isTimerActive ? "Pause" : "Resume"
+            } else {
+                return "Complete Task"
+            }
         case .recording: return "Save Insight"
         case .completed: return "Done"
         }
@@ -611,18 +616,29 @@ struct FloatingActionButton: View {
     private var buttonIcon: String {
         switch task.phase {
         case .preparation: return "arrow.right"
-        case .execution: return isTimerActive ? "pause.fill" : "play.fill"
+        case .execution:
+            if isTimeBound {
+                if timeRemaining <= 0 { return "checkmark.circle.fill" }
+                return isTimerActive ? "pause.fill" : "play.fill"
+            } else {
+                return "flag.checkered"
+            }
         case .recording: return "checkmark"
         case .completed: return "xmark"
         }
     }
     
     private var buttonColors: [Color] {
-        if task.phase == .execution && isTimerActive {
-            return [.orange, .red] // Pause state colors? Or keep blue-purple? Prompt says "When active -> morph to: Pause button".
-            // Prompt: "Floating pill-shaped button... Gradient: blue -> purple... When active -> morph to: Pause button".
-            // Let's keep blue-purple for Start, maybe distinct for Pause.
-            // Or "Or subtle active state".
+        if task.phase == .execution {
+            if isTimeBound && timeRemaining <= 0 {
+                return [.green, .mint]
+            }
+            if !isTimeBound {
+                return [.blue, .cyan]
+            }
+            if isTimerActive {
+                return [.orange, .red]
+            }
         }
         return [.blue, .purple]
     }
@@ -652,8 +668,7 @@ struct RecordingView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 12))
         }
         .padding(24)
-        .background(Color.white.opacity(0.8))
+        .background(.ultraThinMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .shadow(color: .black.opacity(0.05), radius: 10, x: 0, y: 5)
     }
 }
