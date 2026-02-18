@@ -18,8 +18,10 @@ final class ActiveTask {
     var recordingText: String? // 新增：用户记录内容（如里程、聚会信息等）
     
     // Timer Persistence
-    var startedAt: Date? // 任务开始时间
+    var startedAt: Date? // 当前运行的计时开始时间（用于计算间隔）
+    var firstStartedAt: Date? // 任务第一次开始的时间（用于记录）
     var duration: TimeInterval = 45 * 60 // 任务预期时长 (默认 45 * 60)
+    var accumulatedTime: TimeInterval = 0 // 累积已用时间 (支持暂停)
     
     // Context at completion
     var completedLocation: String?
@@ -39,9 +41,12 @@ final class ActiveTask {
         categoryRaw: String? = nil,
         recordingText: String? = nil,
         startedAt: Date? = nil,
+        firstStartedAt: Date? = nil,
         duration: TimeInterval = 45 * 60,
+        accumulatedTime: TimeInterval = 0,
         completedLocation: String? = nil,
-        completedWeather: String? = nil
+        completedWeather: String? = nil,
+        completedAt: Date? = nil
     ) {
         self.id = id
         self.title = title
@@ -53,9 +58,12 @@ final class ActiveTask {
         self.categoryRaw = categoryRaw
         self.recordingText = recordingText
         self.startedAt = startedAt
+        self.firstStartedAt = firstStartedAt
         self.duration = duration
+        self.accumulatedTime = accumulatedTime
         self.completedLocation = completedLocation
         self.completedWeather = completedWeather
+        self.completedAt = completedAt
     }
     
     // MARK: - Mocks

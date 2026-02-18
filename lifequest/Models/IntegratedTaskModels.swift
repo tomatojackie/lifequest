@@ -72,7 +72,10 @@ class IntegratedTask: Identifiable {
     
     // Timer Persistence
     var startedAt: Date?
+    var firstStartedAt: Date?
+    var completedAt: Date?
     var duration: TimeInterval
+    var accumulatedTime: TimeInterval
     
     init(
         id: UUID = UUID(),
@@ -88,7 +91,10 @@ class IntegratedTask: Identifiable {
         metadata: TaskMetadata? = nil,
         sourceTaskID: UUID? = nil,
         startedAt: Date? = nil,
-        duration: TimeInterval = 45 * 60
+        firstStartedAt: Date? = nil,
+        completedAt: Date? = nil,
+        duration: TimeInterval = 45 * 60,
+        accumulatedTime: TimeInterval = 0
     ) {
         self.id = id
         self.title = title
@@ -103,7 +109,10 @@ class IntegratedTask: Identifiable {
         self.metadata = metadata
         self.sourceTaskID = sourceTaskID
         self.startedAt = startedAt
+        self.firstStartedAt = firstStartedAt
+        self.completedAt = completedAt
         self.duration = duration
+        self.accumulatedTime = accumulatedTime
     }
 }
 
@@ -189,14 +198,36 @@ class TaskFactory {
     static func from(activeTask: ActiveTask) -> IntegratedTask {
         // Simple heuristic mapping
         let type: TaskType
+        var steps: [TaskStep] = []
+        
         if activeTask.title.contains("Read") || activeTask.title.contains("Book") {
             type = .reading
+            steps = [
+                TaskStep(title: "Choose a quiet spot", isCompleted: activeTask.isCompleted),
+                TaskStep(title: "Set phone to DND", isCompleted: activeTask.isCompleted),
+                TaskStep(title: "Prepare a drink", isCompleted: activeTask.isCompleted)
+            ]
         } else if activeTask.title.contains("Run") || activeTask.title.contains("Walk") {
             type = .running
+            steps = [
+                TaskStep(title: "Warm up properly", isCompleted: activeTask.isCompleted),
+                TaskStep(title: "Check weather", isCompleted: activeTask.isCompleted),
+                TaskStep(title: "Hydrate before start", isCompleted: activeTask.isCompleted)
+            ]
         } else if activeTask.title.contains("Music") || activeTask.title.contains("Listen") {
             type = .music
+            steps = [
+                TaskStep(title: "Use good headphones", isCompleted: activeTask.isCompleted),
+                TaskStep(title: "Close your eyes", isCompleted: activeTask.isCompleted),
+                TaskStep(title: "Focus on instruments", isCompleted: activeTask.isCompleted)
+            ]
         } else {
             type = .general
+            steps = [
+                TaskStep(title: "Define clear goal", isCompleted: activeTask.isCompleted),
+                TaskStep(title: "Remove distractions", isCompleted: activeTask.isCompleted),
+                TaskStep(title: "Start with small step", isCompleted: activeTask.isCompleted)
+            ]
         }
         
         // Determine Rarity based on XP
@@ -213,19 +244,18 @@ class TaskFactory {
             title: activeTask.title,
             summary: activeTask.taskDescription,
             type: type,
-            phase: activeTask.isCompleted ? .completed : (activeTask.startedAt != nil ? .execution : .preparation),
+            phase: activeTask.isCompleted ? .completed : (activeTask.firstStartedAt != nil ? .execution : .preparation),
             progress: activeTask.isCompleted ? 1.0 : 0.0,
             xpReward: activeTask.xpReward,
             rarity: rarity,
-            steps: [
-                TaskStep(title: "Prepare", isCompleted: activeTask.isCompleted),
-                TaskStep(title: "Execute", isCompleted: activeTask.isCompleted),
-                TaskStep(title: "Record", isCompleted: activeTask.isCompleted)
-            ],
+            steps: steps,
             recordingText: activeTask.recordingText ?? "",
             sourceTaskID: activeTask.id,
             startedAt: activeTask.startedAt,
-            duration: activeTask.duration
+            firstStartedAt: activeTask.firstStartedAt,
+            completedAt: activeTask.completedAt,
+            duration: activeTask.duration,
+            accumulatedTime: activeTask.accumulatedTime
         )
     }
 }
