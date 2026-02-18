@@ -172,12 +172,14 @@ struct iOS26TaskDetailView: View {
         }
         .ignoresSafeArea(edges: .top)
         .background(
-            VStack(spacing: 0) {
-                theme.primaryColor
-                    .frame(height: UIScreen.main.bounds.height / 2) // Cover pull-down area
-                    .ignoresSafeArea()
-                Color.white
-                    .ignoresSafeArea()
+            GeometryReader { proxy in
+                VStack(spacing: 0) {
+                    theme.primaryColor
+                        .frame(height: proxy.size.height / 2) // Cover pull-down area
+                        .ignoresSafeArea()
+                    Color.white
+                        .ignoresSafeArea()
+                }
             }
         )
         .safeAreaInset(edge: .bottom) {

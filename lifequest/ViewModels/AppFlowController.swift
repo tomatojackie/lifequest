@@ -14,6 +14,9 @@ final class AppFlowController {
     /// 当前应用阶段
     var currentPhase: AppPhase = .loading
     
+    /// 主页当前选中的标签页 (0: Profile, 1: Quest)
+    var selectedTab: Int = 0
+    
     /// 最近一次抽取的塔罗任务 (用于 Result 页展示)
     var lastDrawnTarotTask: TarotTask?
     
@@ -24,7 +27,7 @@ final class AppFlowController {
     init(modelContext: ModelContext) {
         checkUserStatus(context: modelContext)
     }
-    
+
     // MARK: - State Management
     
     /// 检查用户状态并决定初始阶段
@@ -76,9 +79,13 @@ final class AppFlowController {
     }
     
     /// 跳转到主游戏中心
-    func goToMainHub() {
+    /// - Parameter targetTab: 目标标签页索引 (默认 nil，保持当前状态)
+    func goToMainHub(targetTab: Int? = nil) {
         withAnimation {
             self.currentPhase = .mainHub
+            if let tab = targetTab {
+                self.selectedTab = tab
+            }
         }
     }
     

@@ -72,6 +72,9 @@ struct iOS26TaskListView: View {
             .onAppear {
                 loadTasks()
             }
+            .onChange(of: activeTasks) {
+                loadTasks()
+            }
             .sheet(item: $selectedTask) { task in
                 iOS26TaskDetailView(task: task)
             }

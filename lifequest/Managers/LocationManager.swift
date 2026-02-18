@@ -197,13 +197,14 @@ final class LocationManager: NSObject {
 
 extension LocationManager: CLLocationManagerDelegate {
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        let status = manager.authorizationStatus
         Task { @MainActor in
-            self.updatePermissionStatus(manager.authorizationStatus)
+            self.updatePermissionStatus(status)
             
             #if os(iOS)
-            let isAuthorized = manager.authorizationStatus == .authorizedWhenInUse || manager.authorizationStatus == .authorizedAlways
+            let isAuthorized = status == .authorizedWhenInUse || status == .authorizedAlways
             #else
-            let isAuthorized = manager.authorizationStatus == .authorizedAlways
+            let isAuthorized = status == .authorizedAlways
             #endif
             
             if isAuthorized {

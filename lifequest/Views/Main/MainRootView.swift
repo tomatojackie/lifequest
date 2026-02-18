@@ -16,7 +16,7 @@ struct MainRootView: View {
             Color.black.ignoresSafeArea()
             
             // 主内容分页
-            TabView(selection: $viewState.selectedPageIndex) {
+            TabView(selection: Bindable(flowController).selectedTab) {
                 ProfileHomeView()
                     .tag(0)
                     .ignoresSafeArea()
@@ -41,9 +41,9 @@ struct MainRootView: View {
                 HStack(spacing: 8) {
                     ForEach(0..<2) { index in
                         Circle()
-                            .fill(viewState.selectedPageIndex == index ? Color.white : Color.white.opacity(0.3))
+                            .fill(flowController.selectedTab == index ? Color.white : Color.white.opacity(0.3))
                             .frame(width: 8, height: 8)
-                            .animation(.spring, value: viewState.selectedPageIndex)
+                            .animation(.spring, value: flowController.selectedTab)
                     }
                 }
                 .padding(.bottom, 100) // 位于按钮上方

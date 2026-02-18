@@ -282,7 +282,7 @@ struct TarotResultView: View {
         mainTask.userProgress = progress
         modelContext.insert(mainTask)
         
-        flowController.goToMainHub()
+        flowController.goToMainHub(targetTab: 1)
     }
     
     private func getThemeColor(for task: TarotTask) -> Color {

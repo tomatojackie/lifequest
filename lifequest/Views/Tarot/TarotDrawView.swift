@@ -10,6 +10,7 @@ struct TarotDrawView: View {
     @State private var deckEngine = TarotDeckEngine()
     @StateObject private var coordinator = TarotAnimationCoordinator()
     @Environment(AppFlowController.self) private var flowController
+    @Environment(\.dismiss) private var dismiss
     
     // 使用 ContextMonitor (单例)
     private var contextMonitor = ContextMonitor.shared
@@ -23,31 +24,45 @@ struct TarotDrawView: View {
     
     var body: some View {
         ZStack {
-            // 背景 - 纯白 + 神秘几何
-            Color.white
-                .ignoresSafeArea()
-            
-            // 极低透明度几何神秘图形
+            // 背景 - Mesh Gradient + Stardust
             GeometricBackgroundView()
-                .opacity(0.04) // 3-5% opacity
             
             VStack {
-                // 顶部标题
-                if coordinator.phase == .idle {
-                    Text("Draw Your Fate")
-                        .font(.system(size: 24, weight: .semibold, design: .serif)) // 更克制的字体
-                        .foregroundColor(Color(hex: "1C1C1E"))
-                        .tracking(2)
-                        .transition(.move(edge: .top).combined(with: .opacity))
-                        .padding(.top, 60)
-                } else if case .revealing = coordinator.phase {
-                    Text("Fate Revealed")
-                        .font(.system(size: 24, weight: .semibold, design: .serif))
-                        .foregroundColor(Color(hex: "1C1C1E"))
-                        .tracking(2)
-                        .transition(.move(edge: .top).combined(with: .opacity))
-                        .padding(.top, 60)
+                // 顶部导航栏 (包含退出按钮和标题)
+                ZStack {
+                    // 退出按钮 (左上角)
+                    HStack {
+                        Button(action: {
+                            dismiss()
+                            flowController.goToMainHub()
+                        }) {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 16, weight: .medium))
+                                .foregroundColor(.secondary)
+                                .padding(8)
+                                .background(.ultraThinMaterial)
+                                .clipShape(Circle())
+                        }
+                        Spacer()
+                    }
+                    .padding(.horizontal, 20)
+                    
+                    // 标题 (居中)
+                    if coordinator.phase == .idle {
+                        Text("Draw Your Fate")
+                            .font(.system(size: 24, weight: .semibold, design: .serif))
+                            .foregroundColor(Color(hex: "1C1C1E"))
+                            .tracking(2)
+                            .transition(.opacity)
+                    } else if case .revealing = coordinator.phase {
+                        Text("Fate Revealed")
+                            .font(.system(size: 24, weight: .semibold, design: .serif))
+                            .foregroundColor(Color(hex: "1C1C1E"))
+                            .tracking(2)
+                            .transition(.opacity)
+                    }
                 }
+                .padding(.top, 60)
                 
                 Spacer()
                 
@@ -319,63 +334,76 @@ struct TarotDrawView: View {
 /// 几何背景视图
 struct GeometricBackgroundView: View {
     var body: some View {
-        GeometryReader { geo in
-            let w = geo.size.width
-            let h = geo.size.height
-            let center = CGPoint(x: w * 0.5, y: h * 0.45)
-            let radius = w * 0.35
-            
-            ZStack {
-                // 1. 外圆 (Ritual Circle) - 极淡灰
-                Circle()
-                    .stroke(Color.black, lineWidth: 0.8)
-                    .frame(width: radius * 2)
-                    .position(center)
-                
-                // 2. 倒三角 (Mysterious Triangle) - 极淡紫
-                Path { path in
-                    // 顶点计算 (倒置等边三角形)
-                    // Point 1 (Bottom Tip)
-                    path.move(to: CGPoint(x: center.x, y: center.y + radius))
-                    // Point 2 (Top Left)
-                    path.addLine(to: CGPoint(
-                        x: center.x - radius * 0.866,
-                        y: center.y - radius * 0.5
-                    ))
-                    // Point 3 (Top Right)
-                    path.addLine(to: CGPoint(
-                        x: center.x + radius * 0.866,
-                        y: center.y - radius * 0.5
-                    ))
-                    path.closeSubpath()
-                }
-                .stroke(Color.purple, lineWidth: 0.8)
-                
-                // 3. 内圆 (Inner Void) - 极淡灰
-                Circle()
-                    .stroke(Color.black, lineWidth: 0.5)
-                    .frame(width: radius * 0.5)
-                    .position(center)
+        ZStack {
+            // 1. Mesh Gradient (iOS 18+ Style)
+            // Fallback or Simulation for compatibility if needed, but aiming for the requested look.
+            if #available(iOS 18.0, *) {
+                MeshGradient(
+                    width: 3,
+                    height: 3,
+                    points: [
+                        .init(0, 0), .init(0.5, 0), .init(1, 0),
+                        .init(0, 0.5), .init(0.5, 0.5), .init(1, 0.5),
+                        .init(0, 1), .init(0.5, 1), .init(1, 1)
+                    ],
+                    colors: [
+                        Color(hex: "FDFCF8"), // Pearl White
+                        Color(hex: "F3E5AB"), // Champagne Gold
+                        Color(hex: "E6E6FA"), // Soft Lavender
+                        Color(hex: "FDFCF8"),
+                        Color(hex: "E6E6FA"),
+                        Color(hex: "F3E5AB"),
+                        Color(hex: "E6E6FA"),
+                        Color(hex: "FDFCF8"),
+                        Color(hex: "F3E5AB")
+                    ]
+                )
+                .ignoresSafeArea()
+            } else {
+                // High-fidelity fallback
+                ZStack {
+                    Color(hex: "FDFCF8").ignoresSafeArea()
                     
-                // 4. 星芒点缀 (Mystic Sparkles)
-                ForEach(0..<6) { i in
-                    let angle = Double(i) * 60.0 * .pi / 180.0
-                    let dist = radius * 1.2
-                    let x = center.x + cos(angle) * dist
-                    let y = center.y + sin(angle) * dist
+                    RadialGradient(
+                        colors: [Color(hex: "F3E5AB").opacity(0.6), .clear],
+                        center: .topLeading,
+                        startRadius: 100,
+                        endRadius: 600
+                    )
                     
-                    Image(systemName: "sparkle")
-                        .font(.system(size: 10, weight: .thin))
-                        .foregroundColor(i % 2 == 0 ? .purple.opacity(0.6) : .gray.opacity(0.6))
-                        .position(x: x, y: y)
+                    RadialGradient(
+                        colors: [Color(hex: "E6E6FA").opacity(0.5), .clear],
+                        center: .bottomTrailing,
+                        startRadius: 100,
+                        endRadius: 500
+                    )
+                    
+                    RadialGradient(
+                        colors: [Color(hex: "F3E5AB").opacity(0.4), .clear],
+                        center: .center,
+                        startRadius: 50,
+                        endRadius: 400
+                    )
                 }
-                
-                // 顶部点缀
-                Image(systemName: "moon.stars.fill")
-                    .font(.system(size: 14))
-                    .foregroundColor(.gray.opacity(0.4))
-                    .position(x: w * 0.5, y: h * 0.15)
+                .ignoresSafeArea()
             }
+            
+            // 2. Stardust Texture
+            Canvas { context, size in
+                let starCount = 80
+                for _ in 0..<starCount {
+                    let x = Double.random(in: 0...size.width)
+                    let y = Double.random(in: 0...size.height)
+                    let radius = Double.random(in: 0.5...1.5)
+                    let opacity = Double.random(in: 0.3...0.8)
+                    
+                    let rect = CGRect(x: x, y: y, width: radius, height: radius)
+                    context.opacity = opacity
+                    context.fill(Path(ellipseIn: rect), with: .color(.white))
+                }
+            }
+            .opacity(0.3) // Subtle dust
+            .ignoresSafeArea()
         }
     }
 }

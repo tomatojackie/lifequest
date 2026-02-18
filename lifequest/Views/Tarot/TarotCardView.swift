@@ -101,65 +101,59 @@ private struct FlipOpacity: AnimatableModifier {
 struct CardBackView: View {
     var body: some View {
         ZStack {
-            // 1. 实体卡牌背景 (无透明)
-            // 紫色低饱和渐变
-            LinearGradient(
-                gradient: Gradient(colors: [
-                    Color(hex: "5D5C76"), // Muted Purple Gray
-                    Color(hex: "3F3D56")  // Darker Muted Purple
-                ]),
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
+            // 1. 底色 (Light Gray with Texture)
+            Color(hex: "F9F9F9")
             
-            // 2. 几何神秘图形 (圆形 + 三角结构)
+            // 2. 核心图案 (Geometric Star)
             GeometryReader { geo in
                 let w = geo.size.width
                 let h = geo.size.height
+                let center = CGPoint(x: w/2, y: h/2)
+                let size = min(w, h) * 0.5
                 
                 ZStack {
-                    // 圆形
-                    Circle()
-                        .stroke(Color.white.opacity(0.08), lineWidth: 1)
-                        .frame(width: w * 0.7)
-                    
-                    // 三角形
+                    // Star Lines
                     Path { path in
-                        path.move(to: CGPoint(x: w * 0.5, y: h * 0.25))
-                        path.addLine(to: CGPoint(x: w * 0.8, y: h * 0.75))
-                        path.addLine(to: CGPoint(x: w * 0.2, y: h * 0.75))
+                        for i in 0..<8 {
+                            let angle = Double(i) * 45.0 * .pi / 180.0
+                            let start = center
+                            let end = CGPoint(
+                                x: center.x + cos(angle) * size,
+                                y: center.y + sin(angle) * size
+                            )
+                            path.move(to: start)
+                            path.addLine(to: end)
+                        }
+                    }
+                    .stroke(
+                        LinearGradient(
+                            colors: [Color(hex: "D4AF37"), Color(hex: "E0BFB8")], // Gold to Rose Gold
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        style: StrokeStyle(lineWidth: 1.5, lineCap: .round)
+                    )
+                    
+                    // Inner Diamond
+                    Path { path in
+                        let diamondSize = size * 0.4
+                        path.move(to: CGPoint(x: center.x, y: center.y - diamondSize))
+                        path.addLine(to: CGPoint(x: center.x + diamondSize, y: center.y))
+                        path.addLine(to: CGPoint(x: center.x, y: center.y + diamondSize))
+                        path.addLine(to: CGPoint(x: center.x - diamondSize, y: center.y))
                         path.closeSubpath()
                     }
-                    .stroke(Color.white.opacity(0.08), lineWidth: 1)
-                    
-                    // 倒三角 (形成六芒星暗示)
-                    Path { path in
-                        path.move(to: CGPoint(x: w * 0.5, y: h * 0.75))
-                        path.addLine(to: CGPoint(x: w * 0.8, y: h * 0.25))
-                        path.addLine(to: CGPoint(x: w * 0.2, y: h * 0.25))
-                        path.closeSubpath()
-                    }
-                    .stroke(Color.white.opacity(0.05), lineWidth: 1)
+                    .stroke(Color(hex: "D4AF37").opacity(0.6), lineWidth: 1)
                 }
-                .position(x: w/2, y: h/2)
             }
+            .opacity(0.8)
             
-            // 3. 极细描边
+            // 3. 极细边框 (Subtle Border)
             RoundedRectangle(cornerRadius: 18)
-                .strokeBorder(Color.white.opacity(0.15), lineWidth: 0.5)
-            
-            // 4. 轻微内阴影 (使用 Overlay 模拟)
-            RoundedRectangle(cornerRadius: 18)
-                .stroke(Color.black.opacity(0.2), lineWidth: 2)
-                .blur(radius: 2)
-                .mask(
-                    RoundedRectangle(cornerRadius: 18)
-                        .strokeBorder(Color.black, lineWidth: 2)
-                )
-                .clipShape(RoundedRectangle(cornerRadius: 18))
+                .strokeBorder(Color(hex: "D4AF37").opacity(0.3), lineWidth: 0.5)
         }
-        .cornerRadius(18) // 圆角 16–20
-        // 保持厚度感 (外阴影在 CardView 层添加)
+        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .shadow(color: Color.purple.opacity(0.08), radius: 20, x: 0, y: 15)
     }
 }
 
@@ -171,19 +165,22 @@ struct CardFrontView: View {
     
     var body: some View {
         ZStack {
-            // 背景 - 实体纸张质感 (Warm Off-White)
-            Color(hex: "F9F7F2")
+            // 1. 内容背景 (Ultra Thin Material)
+            Rectangle()
+                .fill(.ultraThinMaterial)
             
-            // 纹理 (Optional noise can be added here, but keep it minimal)
+            // 2. 边框 (烫金工艺)
+            RoundedRectangle(cornerRadius: 18)
+                .strokeBorder(Color(hex: "D4AF37").opacity(0.5), lineWidth: 1.5)
             
-            // 内容
+            // 3. 内容
             VStack(spacing: 0) {
                 // 顶部：塔罗符号
                 Text(style.toneModifier(for: task.tarotSymbol))
-                    .font(.system(size: 10, weight: .medium, design: .serif))
-                    .foregroundColor(Color(hex: "8E8E93"))
-                    .padding(.top, 16)
-                    .tracking(1)
+                    .font(.system(size: 12, weight: .medium, design: .serif)) // SF Pro Rounded alternative
+                    .foregroundStyle(Color.secondary)
+                    .padding(.top, 20)
+                    .tracking(2)
                 
                 Spacer()
                 
@@ -191,65 +188,45 @@ struct CardFrontView: View {
                 Image(systemName: getIconName(for: task))
                     .resizable()
                     .scaledToFit()
-                    .frame(height: 50)
-                    .foregroundColor(Color(hex: "3F3D56")) // Match back theme
+                    .frame(height: 60)
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [Color(hex: "D4AF37"), Color(hex: "E0BFB8")],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
                     .padding(.vertical, 20)
-                    .opacity(0.8)
+                    .shadow(color: Color(hex: "D4AF37").opacity(0.3), radius: 10, x: 0, y: 5)
                 
                 // 任务标题
                 Text(style.toneModifier(for: task.title))
-                    .font(.system(size: 15, weight: .semibold, design: .serif))
-                    .foregroundColor(Color(hex: "1C1C1E"))
+                    .font(.system(.title3, design: .rounded).weight(.medium)) // SF Pro Rounded
+                    .foregroundStyle(Color.primary.opacity(0.8))
                     .multilineTextAlignment(.center)
                     .padding(.horizontal)
-                    .lineLimit(2)
+                    .padding(.bottom, 8)
                 
-                // 任务描述
-                Text(task.description)
-                    .font(.system(size: 10, design: .serif))
-                    .foregroundColor(Color(hex: "636366"))
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 16)
-                    .padding(.top, 8)
-                    .lineLimit(3)
-                    .lineSpacing(2)
+                // 经验值标签 (Gamified Tag)
+                HStack(spacing: 4) {
+                    Image(systemName: "sparkles")
+                        .font(.caption2)
+                    Text("\(task.xp) XP")
+                        .font(.caption.weight(.semibold))
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(
+                    Capsule()
+                        .fill(Color(hex: "98FF98").opacity(0.3)) // Mint Green
+                )
+                .foregroundStyle(Color(hex: "2E8B57")) // Sea Green text
+                .padding(.bottom, 24)
                 
                 Spacer()
-                
-                // 底部信息：XP
-                HStack {
-                    Text("\(task.xp) XP")
-                        .font(.system(size: 10, weight: .medium, design: .monospaced))
-                        .foregroundColor(Color(hex: "8E8E93"))
-                    
-                    Spacer()
-                    
-                    // 难度点
-                    HStack(spacing: 2) {
-                        ForEach(0..<3) { i in
-                            Circle()
-                                .fill(i < difficultyLevel(task.difficultyLabel) ? Color(hex: "3F3D56") : Color.gray.opacity(0.2))
-                                .frame(width: 4, height: 4)
-                        }
-                    }
-                }
-                .padding(16)
             }
-            
-            // 极细描边
-            RoundedRectangle(cornerRadius: 18)
-                .strokeBorder(Color.black.opacity(0.05), lineWidth: 0.5)
         }
-        .cornerRadius(18)
-    }
-    
-    private func difficultyLevel(_ label: String) -> Int {
-        switch label {
-        case "Common": return 1
-        case "Rare": return 2
-        case "Epic": return 3
-        default: return 1
-        }
+        .clipShape(RoundedRectangle(cornerRadius: 18))
     }
 }
 
