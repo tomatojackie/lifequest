@@ -160,6 +160,7 @@ final class LocationManager: NSObject {
             
             // iOS 26+ Adaption
             // Use CLGeocoder as standard, suppressing warnings if needed or assuming future compatibility
+            // Note: 'CLGeocoder' is deprecated in iOS 26.0. Use 'MKReverseGeocodingRequest' if available in your SDK.
             let geocoder = CLGeocoder()
             let placemarks = try await geocoder.reverseGeocodeLocation(location)
                 
