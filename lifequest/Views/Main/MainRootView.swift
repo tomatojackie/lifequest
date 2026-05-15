@@ -11,31 +11,23 @@ struct MainRootView: View {
     
     // MARK: - Body
     var body: some View {
-        ZStack(alignment: .bottom) {
-            // 背景层 (防止 TabView 切换时的闪烁)
-            Color.black.ignoresSafeArea()
+        TabView(selection: Bindable(flowController).selectedTab) {
+            ProfileHomeView() // Left: Profile
+                .tag(0)
+                .ignoresSafeArea(edges: .top)
             
-            // 主内容分页
-            TabView(selection: Bindable(flowController).selectedTab) {
-                ProfileHomeView()
-                    .tag(0)
-                    .ignoresSafeArea()
-                
-                iOS26TaskListView() // New iOS 26 Dashboard
-                    .tag(1)
-                    .ignoresSafeArea()
-            }
-            .tabViewStyle(.page(indexDisplayMode: .never)) // 隐藏默认指示器
-            .ignoresSafeArea()
-            
-            // 自定义底部导航栏
+            iOS26TaskListView() // Right: Quest List
+                .tag(1)
+                .ignoresSafeArea(edges: .top)
+        }
+        .tabViewStyle(.page(indexDisplayMode: .never))
+        .safeAreaInset(edge: .bottom) {
             CustomTabBar(flowController: flowController, viewState: viewState)
-                .padding(.bottom, 0) // 适配安全区域
         }
         .environment(viewState)
         .fullScreenCover(isPresented: $viewState.isTarotSheetPresented) {
             TarotDrawView()
-                .environment(flowController) // 传递 FlowController
+                .environment(flowController)
         }
         .sheet(isPresented: $viewState.isManualTaskSheetPresented) {
             ManualTaskAddView()
@@ -49,159 +41,217 @@ struct CustomTabBar: View {
     var viewState: MainViewState
     
     var body: some View {
-        ZStack {
-            // 背景容器
+        ZStack(alignment: .top) {
+            // 1. Bar Background & Tabs
             HStack(spacing: 0) {
-                // 左侧区域 (Task Tab)
-                HStack {
-                    TabBarItem(
-                        icon: "sparkles.rectangle.stack",
-                        title: "任务",
-                        isActive: flowController.selectedTab == 1
-                    ) {
-                        withAnimation(.smooth) {
-                            flowController.selectedTab = 1
-                        }
+                // Left Tab: Profile
+                TabBarItem(
+                    icon: "person.circle",
+                    label: "我的",
+                    isActive: flowController.selectedTab == 0
+                ) {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                        flowController.selectedTab = 0
                     }
-                    Spacer() // Push Task to left
                 }
                 .frame(maxWidth: .infinity)
                 
+                // Spacer for Center Button
                 Spacer()
-                    .frame(width: 60) // 给中间按钮留出空间
+                    .frame(width: 80)
                 
-                // 右侧区域 (Add Action + Profile Tab)
-                HStack {
-                    // Manual Add Button
-                    TabBarItem(
-                        icon: "plus.circle",
-                        title: "添加",
-                        isActive: false
-                    ) {
-                        let generator = UIImpactFeedbackGenerator(style: .light)
-                        generator.impactOccurred()
-                        viewState.isManualTaskSheetPresented = true
-                    }
-                    
-                    Spacer() // Space between Add and Profile
-                    
-                    // Profile Tab
-                    TabBarItem(
-                        icon: "person.crop.circle",
-                        title: "我的",
-                        isActive: flowController.selectedTab == 0
-                    ) {
-                        withAnimation(.smooth) {
-                            flowController.selectedTab = 0
-                        }
+                // Right Tab: Tasks
+                TabBarItem(
+                    icon: "checkmark.circle",
+                    label: "任务",
+                    isActive: flowController.selectedTab == 1
+                ) {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                        flowController.selectedTab = 1
                     }
                 }
                 .frame(maxWidth: .infinity)
             }
-            .padding(.horizontal, 20)
-            .frame(height: 80)
-            .background(.thinMaterial)
-            .clipShape(Capsule())
-            .shadow(color: Color.black.opacity(0.1), radius: 20, x: 0, y: 10)
-            .padding(.horizontal, 16)
-            .padding(.bottom, 10)
+            .padding(.horizontal, 24)
+            .frame(height: 48) // Ultra slim height
+            .background(Color(uiColor: .systemBackground)) // Pure background color
+            .background(
+                // Top border line
+                VStack {
+                    Divider()
+                        .background(Color.black.opacity(0.05))
+                    Spacer()
+                }
+            )
             
-            // 中间：核心动作按钮 (悬浮)
-            CoreActionButton {
-                let generator = UIImpactFeedbackGenerator(style: .medium)
-                generator.impactOccurred()
-                viewState.isTarotSheetPresented = true
-            }
-            .offset(y: -25) // 向上悬浮
+            // 2. Center Action Button
+            CenterActionButton(viewState: viewState)
+                .offset(y: -16) // Slight floating effect
         }
+        // Global Background Extension
+        .background(
+            Rectangle()
+                .fill(Color(uiColor: .systemBackground))
+                .ignoresSafeArea(edges: .bottom)
+        )
     }
 }
 
+// MARK: - Components
+
 struct TabBarItem: View {
     let icon: String
-    let title: String
+    let label: String
     let isActive: Bool
     let action: () -> Void
     
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 6) {
-                Image(systemName: icon)
-                    .font(.system(size: 22, weight: isActive ? .semibold : .regular))
-                    .symbolEffect(.bounce, value: isActive) // iOS 17+ 动画
+            VStack(spacing: 3) {
+                // Icon
+                Image(systemName: isActive ? icon + ".fill" : icon)
+                    .font(.system(size: 22, weight: isActive ? .medium : .regular))
+                    .foregroundStyle(isActive ? AppTheme.Colors.accentPrimary : .gray.opacity(0.6))
+                    .scaleEffect(isActive ? 1.05 : 1.0) // Slight scale animation
                 
-                Text(title)
-                    .font(.system(size: 10, weight: .medium))
+                // Label
+                Text(label)
+                    .font(.system(size: 11, weight: isActive ? .medium : .regular))
+                    .foregroundStyle(isActive ? AppTheme.Colors.textPrimary : .gray.opacity(0.6))
+                
+                // Active Indicator
+                if isActive {
+                    Capsule()
+                        .fill(AppTheme.Colors.accentPrimary)
+                        .frame(width: 20, height: 2)
+                        .offset(y: 2)
+                        .transition(.scale.combined(with: .opacity))
+                } else {
+                    Color.clear.frame(height: 2)
+                }
             }
-            .foregroundColor(isActive ? .purple : .gray.opacity(0.8))
-            .contentShape(Rectangle()) // 增加点击区域
+            .frame(height: 48)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(PlainButtonStyle())
     }
 }
 
-struct CoreActionButton: View {
-    let action: () -> Void
-    @State private var isPulsing = false
+struct CenterActionButton: View {
+    var viewState: MainViewState
+    
+    // Animation States
+    @State private var isPressing = false
+    @State private var progress: CGFloat = 0.0
+    @State private var timer: Timer?
+    
+    // Constants
+    private let buttonSize: CGFloat = 52
+    private let longPressDuration: TimeInterval = 0.8
     
     var body: some View {
-        Button(action: action) {
+        ZStack {
+            // 1. Progress Ring (Background)
+            Circle()
+                .stroke(Color.gray.opacity(0.1), lineWidth: 3)
+                .frame(width: buttonSize + 8, height: buttonSize + 8)
+            
+            // 2. Progress Ring (Active)
+            if isPressing {
+                Circle()
+                    .trim(from: 0, to: progress)
+                    .stroke(
+                        LinearGradient(
+                            colors: [.blue, .purple],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        style: StrokeStyle(lineWidth: 3, lineCap: .round)
+                    )
+                    .rotationEffect(.degrees(-90))
+                    .frame(width: buttonSize + 8, height: buttonSize + 8)
+                    .animation(.linear(duration: 0.1), value: progress)
+            }
+            
+            // 3. Main Button Circle
+            Circle()
+                .fill(
+                    LinearGradient(
+                        colors: [.blue.opacity(0.9), .purple.opacity(0.9)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .frame(width: buttonSize, height: buttonSize)
+                .shadow(color: .purple.opacity(0.3), radius: 8, x: 0, y: 4) // Soft glow
+                .scaleEffect(isPressing ? 0.95 : 1.0)
+                .animation(.spring(response: 0.3, dampingFraction: 0.6), value: isPressing)
+            
+            // 4. Icons
             ZStack {
-                // 外发光 (Breathing)
-                Circle()
-                    .fill(
-                        LinearGradient(
-                            colors: [.purple.opacity(0.4), .blue.opacity(0.4)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                    .frame(width: 64, height: 64)
-                    .scaleEffect(isPulsing ? 1.15 : 1.0)
-                    .opacity(isPulsing ? 0.5 : 0.2)
+                // Subtle "+" outline behind
+                Image(systemName: "plus")
+                    .font(.system(size: 28, weight: .ultraLight))
+                    .foregroundStyle(.white.opacity(0.3))
+                    .rotationEffect(.degrees(isPressing ? 45 : 0)) // Rotate to X on press
                 
-                // 按钮主体
-                Circle()
-                    .fill(
-                        LinearGradient(
-                            colors: [Color(uiColor: .systemBackground), Color(uiColor: .secondarySystemBackground)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                    .frame(width: 56, height: 56) // 缩小尺寸
-                    .shadow(color: .purple.opacity(0.3), radius: 8, x: 0, y: 4)
-                    .overlay(
-                        Circle()
-                            .strokeBorder(
-                                LinearGradient(
-                                    colors: [.purple.opacity(0.6), .blue.opacity(0.6)],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                ),
-                                lineWidth: 1.5
-                            )
-                    )
-                
-                // 图标
+                // Main Sparkle Icon
                 Image(systemName: "sparkles")
-                    .font(.system(size: 22, weight: .medium))
-                    .foregroundStyle(
-                        LinearGradient(
-                            colors: [.purple, .blue],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .opacity(isPressing ? 0.5 : 1.0) // Fade out slightly to reveal plus
             }
         }
-        .buttonStyle(PlainButtonStyle())
-        .onAppear {
-            withAnimation(
-                .easeInOut(duration: 2.5)
-                .repeatForever(autoreverses: true)
-            ) {
-                isPulsing = true
+        // Interaction
+        .onLongPressGesture(minimumDuration: longPressDuration, pressing: { pressing in
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) {
+                isPressing = pressing
+            }
+            if pressing {
+                startProgress()
+            } else {
+                resetProgress()
+            }
+        }, perform: {
+            // Long Press Completed -> Add Task
+            triggerFeedback(style: .heavy)
+            viewState.isManualTaskSheetPresented = true
+            resetProgress()
+        })
+        // Tap Gesture (Standard)
+        .onTapGesture {
+            // Tap -> Tarot
+            triggerFeedback(style: .medium)
+            viewState.isTarotSheetPresented = true
+            // Ensure any long press state is reset just in case
+            resetProgress()
+        }
+    }
+    
+    private func startProgress() {
+        progress = 0
+        timer?.invalidate()
+        let interval = 0.05
+        let steps = longPressDuration / interval
+        let stepIncrement = 1.0 / steps
+        
+        timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { _ in
+            if progress < 1.0 {
+                progress += CGFloat(stepIncrement)
+            } else {
+                timer?.invalidate()
             }
         }
+    }
+    
+    private func resetProgress() {
+        timer?.invalidate()
+        progress = 0
+        isPressing = false
+    }
+    
+    private func triggerFeedback(style: UIImpactFeedbackGenerator.FeedbackStyle) {
+        let generator = UIImpactFeedbackGenerator(style: style)
+        generator.impactOccurred()
     }
 }
