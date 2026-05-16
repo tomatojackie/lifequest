@@ -7,7 +7,7 @@ import SwiftUI
 struct TarotCardView: View {
     // MARK: - Properties
     
-    let task: TarotTask
+    let task: QuestTemplate
     var isRevealed: Bool
     var personalityType: PersonalityType = .default // 默认为 Poet
     var namespace: Namespace.ID? // 用于 matchedGeometryEffect
@@ -35,8 +35,8 @@ struct TarotCardView: View {
                     perspective: 0.6 // User request: 0.6-0.8
                 )
             
-            // 正面 (Front)
-            CardFrontView(task: task, style: style)
+            // 正面 (Front) - 转换为 TarotTask 用于展示层
+            CardFrontView(task: task.asTarotTask, style: style)
                 // 当 isRevealed 为 true (翻开) 时，正面可见
                 .modifier(FlipOpacity(isRevealed: isRevealed, isBack: false))
                 .rotation3DEffect(

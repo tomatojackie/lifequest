@@ -5,12 +5,13 @@ import GameplayKit // 用于确定性随机数 (GKMersenneTwisterRandomSource)
 
 /// 塔罗牌库引擎
 /// 负责洗牌、权重计算和抽取逻辑
+/// 修改：支持 QuestTemplate (统一任务池)
 @Observable // 使用 Swift 6 @Observable 宏
 final class TarotDeckEngine {
     // MARK: - Properties
     
-    private(set) var deck: [TarotTask] = []
-    private(set) var drawnCards: [TarotTask] = []
+    private(set) var deck: [QuestTemplate] = []
+    private(set) var drawnCards: [QuestTemplate] = []
     
     // MARK: - Private Properties
     
@@ -29,14 +30,14 @@ final class TarotDeckEngine {
     
     // MARK: - Public Methods
     
-    /// 加载并洗牌
-    func loadDeck(_ tasks: [TarotTask], context: EnvironmentContext) {
+    /// 加载并洗牌 (修改：接受 QuestTemplate 数组)
+    func loadDeck(_ templates: [QuestTemplate], context: EnvironmentContext) {
         // 1. 计算权重
-        let _ = calculateWeights(for: tasks, context: context) // 仅计算，暂不使用返回值
+        let _ = calculateWeights(for: templates, context: context) // 仅计算，暂不使用返回值
         
         // 2. 根据权重构建牌库 (权重越高，出现概率越大，或者在抽取时处理)
         // 这里我们保存带权重的任务列表，在 draw 时处理
-        self.deck = tasks // 暂时保存原始列表
+        self.deck = templates // 暂时保存原始列表
         self.drawnCards = []
         
         // 3. 初始洗牌
@@ -46,7 +47,7 @@ final class TarotDeckEngine {
     /// 洗牌
     func shuffle() {
         // 使用 GameplayKit 的 shuffle
-        let shuffled = randomSource.arrayByShufflingObjects(in: deck) as? [TarotTask]
+        let shuffled = randomSource.arrayByShufflingObjects(in: deck) as? [QuestTemplate]
         self.deck = shuffled ?? deck
     }
     
@@ -61,10 +62,10 @@ final class TarotDeckEngine {
     /// - Parameter count: 抽取数量
     /// - Parameter context: 环境上下文 (用于实时权重调整)
     /// - Returns: 抽中的卡牌数组
-    func draw(count: Int, context: EnvironmentContext) -> [TarotTask] {
+    func draw(count: Int, context: EnvironmentContext) -> [QuestTemplate] {
         guard !deck.isEmpty else { return [] }
         
-        var results: [TarotTask] = []
+        var results: [QuestTemplate] = []
         var currentDeck = deck.filter { task in
             !drawnCards.contains(where: { $0.id == task.id })
         }
@@ -92,7 +93,7 @@ final class TarotDeckEngine {
     // MARK: - Private Methods
     
     /// 计算权重 (使用 WeatherFilterEngine)
-    private func calculateWeights(for tasks: [TarotTask], context: EnvironmentContext) -> [(task: TarotTask, weight: Double)] {
+    private func calculateWeights(for tasks: [QuestTemplate], context: EnvironmentContext) -> [(task: QuestTemplate, weight: Double)] {
         // 使用 WeatherFilterEngine 计算基础权重调整
         var weightedTasks = weatherFilterEngine.calculateWeights(for: tasks, context: context)
         
@@ -116,7 +117,7 @@ final class TarotDeckEngine {
     }
     
     /// 加权随机选择
-    private func weightedRandomSelection(from weightedTasks: [(task: TarotTask, weight: Double)]) -> TarotTask? {
+    private func weightedRandomSelection(from weightedTasks: [(task: QuestTemplate, weight: Double)]) -> QuestTemplate? {
         guard !weightedTasks.isEmpty else { return nil }
         
         let totalWeight = weightedTasks.reduce(0) { $0 + $1.weight }

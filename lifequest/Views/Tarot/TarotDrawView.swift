@@ -19,7 +19,7 @@ struct TarotDrawView: View {
     // MARK: - State
     
     @Namespace private var animationNamespace
-    @State private var drawnTasks: [TarotTask] = []
+    @State private var drawnTasks: [QuestTemplate] = []
     
     // 动画增强状态
     @State private var glowOpacity: Double = 0.0
@@ -90,8 +90,8 @@ struct TarotDrawView: View {
             }
         }
         .onAppear {
-            // 预加载卡组
-            deckEngine.loadDeck(TarotTask.mocks, context: contextMonitor.currentContext)
+            // 预加载卡组：使用 QuestTemplateRepository.allTemplates (统一任务池)
+            deckEngine.loadDeck(QuestTemplateRepository.allTemplates, context: contextMonitor.currentContext)
         }
     }
     
@@ -282,7 +282,8 @@ struct TarotDrawView: View {
     private func navigateToResult() {
         if let selectedID = coordinator.selectedCardID,
            let task = drawnTasks.first(where: { $0.id == selectedID }) {
-            flowController.lastDrawnTarotTask = task
+            // 将 QuestTemplate 转换为 TarotTask (用于展示层)
+            flowController.lastDrawnTarotTask = task.asTarotTask
             flowController.goToTarotResult()
         }
     }

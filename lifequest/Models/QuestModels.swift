@@ -61,6 +61,47 @@ struct QuestTemplate: Identifiable, Codable, Hashable, TaskWeightable {
         self.durationMinutes = durationMinutes
         self.sceneType = sceneType
     }
+    
+    // MARK: - Conversion to TarotTask
+    
+    /// 转换为 TarotTask (用于塔罗牌展示层)
+    var asTarotTask: TarotTask {
+        TarotTask(
+            id: self.id,
+            title: self.title,
+            description: self.description,
+            category: self.category,
+            xp: self.baseXP,
+            difficulty: self.difficulty,
+            sceneType: self.sceneType,
+            tarotSymbol: self.tarotSymbol,
+            arcanaType: self.arcanaType,
+            baseWeight: self.baseWeight,
+            durationMinutes: self.durationMinutes
+        )
+    }
+    
+    /// 塔罗牌符号 (根据 category 推断)
+    private var tarotSymbol: String {
+        switch category {
+        case .outdoor:
+            return "The Sun"
+        case .culture:
+            return "The Hierophant"
+        case .social:
+            return "Three of Cups"
+        case .introspective:
+            return "The Hermit"
+        case .nightlife:
+            return "The Moon"
+        }
+    }
+    
+    /// 阿卡纳类型 (根据 difficulty 推断)
+    private var arcanaType: ArcanaType {
+        // 难度 >= 3 的为大阿卡纳
+        return difficulty >= 3 ? .major : .minor
+    }
 }
 
 // MARK: - 3. QuestTemplateRepository
