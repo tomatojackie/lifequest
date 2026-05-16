@@ -98,7 +98,7 @@ struct TarotDrawView: View {
     // MARK: - Idle Deck View (初始牌堆视图)
 
     private func idleDeckView(in size: CGSize) -> some View {
-        let cardWidth = min(190, size.width * 0.48)
+        let cardWidth = min(160, size.width * 0.38)
         let cardHeight = cardWidth / 0.6
 
         return VStack(spacing: 0) {
@@ -291,9 +291,10 @@ struct TarotDrawView: View {
 
     /// 根据容器尺寸和卡片数量，计算合适的卡片宽度、间距和高度
     private func calculateCardLayout(in size: CGSize, cardCount: Int) -> (cardWidth: CGFloat, spacing: CGFloat, cardHeight: CGFloat) {
-        let horizontalPadding: CGFloat = 24
+        let horizontalPadding: CGFloat = 32
         let availableWidth = max(size.width - horizontalPadding * 2, 120)
-        let cardWidth = min(185, max(145, availableWidth * 0.4))
+        // 减小牌面，让整体更精致，在页面中更分散
+        let cardWidth = min(145, max(115, availableWidth * 0.32))
         let cardHeight = cardWidth / 0.6
         let totalCardWidth = cardWidth * CGFloat(max(cardCount, 1))
 
@@ -301,7 +302,8 @@ struct TarotDrawView: View {
         if cardCount <= 1 {
             spacing = 0
         } else if totalCardWidth > availableWidth {
-            let overlap = totalCardWidth - availableWidth
+            // 允许牌之间有更多重叠，营造更紧凑的扇形效果
+            let overlap = totalCardWidth - availableWidth + 20
             spacing = -overlap / CGFloat(cardCount - 1)
         } else {
             spacing = (availableWidth - totalCardWidth) / CGFloat(cardCount - 1)
@@ -369,7 +371,8 @@ struct TarotDrawView: View {
             }
 
         case .readyToSelect:
-            return 0
+            // 牌稍微偏上，避免挤在屏幕正中间，上下空间更均衡
+            return -containerHeight * 0.06
 
         case .revealing(let id):
             if drawnTasks[index].id == id {
@@ -403,7 +406,8 @@ struct TarotDrawView: View {
             }
 
         case .readyToSelect:
-            return .degrees((Double(index) - mid) * 6.0)
+            // 增大扇形展开角度，让牌更分散更有层次感
+            return .degrees((Double(index) - mid) * 10.0)
 
         default:
             return .zero

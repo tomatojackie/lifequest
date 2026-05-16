@@ -3,6 +3,7 @@ import SwiftData
 import Combine
 import UIKit
 import Speech
+import PhotosUI
 
 // MARK: - Scroll Offset Preference Key
 struct ScrollOffsetKey: PreferenceKey {
@@ -1044,6 +1045,10 @@ struct RecordingView: View {
     @State private var showCameraPermissionAlert = false
     @State private var showSpeechPermissionAlert = false
     @State private var recordingBaseText: String = ""
+    @State private var showRecordingSaved = false
+    @State private var showPhotoSourcePicker = false
+    @State private var showPhotoPicker = false
+    @State private var selectedPhotoItem: PhotosPickerItem?
     
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -1080,6 +1085,23 @@ struct RecordingView: View {
                 .padding(.horizontal, 4)
             }
             
+            // 录音保存确认提示
+            if showRecordingSaved {
+                HStack(spacing: 6) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.caption)
+                        .foregroundColor(.green)
+                    
+                    Text("录音已保存到文字")
+                        .font(.caption)
+                        .foregroundColor(.green)
+                    
+                    Spacer()
+                }
+                .padding(.horizontal, 4)
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+            
             // 操作按钮行
             HStack(spacing: 12) {
                 // 语音输入按钮 - 内联录音
@@ -1106,10 +1128,10 @@ struct RecordingView: View {
                 }
                 .buttonStyle(PlainButtonStyle())
                 
-                // 拍照按钮 - 直接打开相机
-                Button(action: capturePhoto) {
+                // 拍照/相册按钮 - 弹出选择
+                Button(action: { showPhotoSourcePicker = true }) {
                     HStack(spacing: 6) {
-                        Image(systemName: "camera.fill")
+                        Image(systemName: "photo.fill")
                             .font(.system(size: 14, weight: .medium))
                         Text("Photo")
                             .font(.system(size: 13, weight: .medium))
@@ -1127,6 +1149,11 @@ struct RecordingView: View {
                     .clipShape(Capsule())
                 }
                 .buttonStyle(PlainButtonStyle())
+                .confirmationDialog("选择图片来源", isPresented: $showPhotoSourcePicker, titleVisibility: .visible) {
+                    Button("拍照") { capturePhoto() }
+                    Button("从相册选择") { showPhotoPicker = true }
+                    Button("取消", role: .cancel) { }
+                }
                 
                 Spacer()
             }
@@ -1190,6 +1217,23 @@ struct RecordingView: View {
         } message: {
             Text("请在设置中开启语音识别权限，以便将语音转为文字")
         }
+        .photosPicker(
+            isPresented: $showPhotoPicker,
+            selection: $selectedPhotoItem,
+            matching: .images
+        )
+        .onChange(of: selectedPhotoItem) { _, newItem in
+            Task {
+                if let data = try? await newItem?.loadTransferable(type: Data.self) {
+                    await MainActor.run {
+                        task.recordingPhotos.append(data)
+                    }
+                }
+                await MainActor.run {
+                    selectedPhotoItem = nil
+                }
+            }
+        }
         .onDisappear {
             if speechService.isRecording {
                 speechService.stopRecording()
@@ -1201,7 +1245,36 @@ struct RecordingView: View {
     
     private func toggleRecording() {
         if speechService.isRecording {
+            // 保存最终 transcript，防止 recognitionTask.cancel() 丢失最后一个 partial result
+            let finalTranscript = speechService.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
             speechService.stopRecording()
+            
+            // 安全兜底：确保最终文字已正确追加到 recordingText
+            if !finalTranscript.isEmpty {
+                let currentText = task.recordingText.trimmingCharacters(in: .whitespacesAndNewlines)
+                let baseText = recordingBaseText.trimmingCharacters(in: .whitespacesAndNewlines)
+                
+                if baseText.isEmpty {
+                    if currentText != finalTranscript {
+                        task.recordingText = finalTranscript
+                    }
+                } else {
+                    let expectedText = baseText + "\n" + finalTranscript
+                    if currentText != expectedText && !currentText.hasSuffix(finalTranscript) {
+                        task.recordingText = currentText + "\n" + finalTranscript
+                    }
+                }
+            }
+            
+            // 显示保存确认
+            withAnimation {
+                showRecordingSaved = true
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                withAnimation {
+                    showRecordingSaved = false
+                }
+            }
         } else {
             startRecording()
         }
