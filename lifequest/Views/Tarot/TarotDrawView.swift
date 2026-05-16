@@ -73,12 +73,11 @@ struct TarotDrawView: View {
                 
                 // 卡牌区域 - 使用 GeometryReader 动态布局，避免截断
                 GeometryReader { geo in
-                    ZStack {
+                    ZStack(alignment: .center) {
                         if coordinator.phase == .idle {
                             idleDeckView(in: geo.size)
                         } else {
                             cardsLayer(in: geo.size)
-                                .drawingGroup()
                         }
                     }
                 }
@@ -99,15 +98,13 @@ struct TarotDrawView: View {
     // MARK: - Idle Deck View (初始牌堆视图)
 
     private func idleDeckView(in size: CGSize) -> some View {
-        let cardWidth = min(170, size.width * 0.44)
+        let cardWidth = min(190, size.width * 0.48)
         let cardHeight = cardWidth / 0.6
-        let totalContentHeight = cardHeight + 60 // 卡片 + 文字间距
-        let topOffset = max(0, (size.height - totalContentHeight) * 0.38) // 视觉中心偏上
 
         return VStack(spacing: 0) {
-            Spacer().frame(height: topOffset)
+            Spacer()
 
-            ZStack {
+            ZStack(alignment: .center) {
                 // 牌堆背面（多层叠加效果）
                 ForEach(0..<3) { index in
                     TarotCardBackView()
@@ -117,7 +114,7 @@ struct TarotDrawView: View {
                         .shadow(color: Color.black.opacity(0.1), radius: 8, x: 0, y: 4)
                 }
 
-                // 主牌堆
+                // 主牌堆（可点击）
                 TarotCardBackView()
                     .frame(width: cardWidth, height: cardHeight)
                     .shadow(color: Color(hex: "F3E5AB").opacity(glowOpacity), radius: 20, x: 0, y: 0)
@@ -143,27 +140,29 @@ struct TarotDrawView: View {
                         }
                     }
             }
+            .frame(maxWidth: .infinity)
 
             Text("Tap to Shuffle")
                 .font(.system(size: 12, weight: .medium, design: .monospaced))
                 .tracking(1)
                 .foregroundColor(Color.gray)
-                .padding(.top, 28)
+                .padding(.top, 24)
 
             Spacer()
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     
     // MARK: - Subviews
     
     private func cardsLayer(in size: CGSize) -> some View {
-        let layout = calculateCardLayout(in: size, cardCount: drawnTasks.count)
+        let layout = calculateCardLayout(in: size, cardCount: max(drawnTasks.count, 1))
 
-        return ZStack {
+        return ZStack(alignment: .center) {
             // 粒子效果层
             if case .shuffling = coordinator.phase {
                 particleSystem
-                    .frame(width: size.width * 0.85, height: size.height * 0.55)
+                    .frame(width: size.width, height: size.height)
                     .allowsHitTesting(false)
             }
 
@@ -178,9 +177,8 @@ struct TarotDrawView: View {
                             namespace: animationNamespace,
                             matchedGeometryID: "card_\(task.id)"
                         )
-                        .frame(width: layout.cardWidth * 1.25)
-                        .scaleEffect(1.1)
-                        .offset(y: 0)
+                        .frame(width: layout.cardWidth * 1.2, height: layout.cardHeight * 1.2)
+                        .scaleEffect(1.05)
                         .zIndex(100)
                         .shadow(
                             color: Color(hex: "F3E5AB").opacity(0.5),
@@ -200,68 +198,69 @@ struct TarotDrawView: View {
                     }
                 }
             } else {
-                ZStack {
-                    ForEach(Array(drawnTasks.enumerated()), id: \.element.id) { (index, task) in
-                        let isSelected = coordinator.selectedCardID == task.id
-                        let isOther = coordinator.selectedCardID != nil && !isSelected
-                        let isHovered = hoveredCardID == task.id
+                ForEach(Array(drawnTasks.enumerated()), id: \.element.id) { (index, task) in
+                    let isSelected = coordinator.selectedCardID == task.id
+                    let isOther = coordinator.selectedCardID != nil && !isSelected
+                    let isHovered = hoveredCardID == task.id
 
-                        TarotCardView(
-                            task: task,
-                            isRevealed: false,
-                            namespace: animationNamespace,
-                            matchedGeometryID: "card_\(task.id)"
-                        )
-                        .frame(width: layout.cardWidth)
-                        .offset(x: getCardXOffset(index: index, in: size),
-                                y: getCardYOffset(index: index, in: size))
-                        .rotation3DEffect(
-                            getCard3DRotation(index: index),
-                            axis: (x: 0, y: 1, z: 0),
-                            perspective: 0.3
-                        )
-                        .scaleEffect(getCardScale(index: index, isSelected: isSelected, isOther: isOther, isHovered: isHovered))
-                        .opacity(isOther ? coordinator.otherCardsOpacity : 1.0)
-                        .zIndex(Double(index))
-                        .overlay(
-                            isSelected ?
-                            RoundedRectangle(cornerRadius: 16)
-                                .stroke(
-                                    LinearGradient(
-                                        colors: [Color(hex: "F3E5AB"), Color(hex: "E6E6FA")],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    ),
-                                    lineWidth: 3
-                                )
-                                .shadow(color: Color(hex: "F3E5AB").opacity(0.8), radius: 15, x: 0, y: 0)
-                            : nil
-                        )
-                        .onTapGesture {
-                            if coordinator.phase == .readyToSelect {
-                                let impactFeedback = UIImpactFeedbackGenerator(style: .medium)
-                                impactFeedback.impactOccurred()
-                                coordinator.selectCard(task.id)
-                            }
+                    TarotCardView(
+                        task: task,
+                        isRevealed: false,
+                        namespace: animationNamespace,
+                        matchedGeometryID: "card_\(task.id)"
+                    )
+                    .frame(width: layout.cardWidth, height: layout.cardHeight)
+                    .offset(
+                        x: getCardXOffset(index: index, layout: layout),
+                        y: getCardYOffset(index: index, layout: layout, containerHeight: size.height)
+                    )
+                    .rotation3DEffect(
+                        getCard3DRotation(index: index),
+                        axis: (x: 0, y: 1, z: 0),
+                        perspective: 0.3
+                    )
+                    .scaleEffect(getCardScale(index: index, isSelected: isSelected, isOther: isOther, isHovered: isHovered))
+                    .opacity(isOther ? coordinator.otherCardsOpacity : 1.0)
+                    .zIndex(Double(drawnTasks.count - index))
+                    .overlay(
+                        isSelected ?
+                        RoundedRectangle(cornerRadius: 16)
+                            .stroke(
+                                LinearGradient(
+                                    colors: [Color(hex: "F3E5AB"), Color(hex: "E6E6FA")],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                lineWidth: 3
+                            )
+                            .shadow(color: Color(hex: "F3E5AB").opacity(0.8), radius: 15, x: 0, y: 0)
+                        : nil
+                    )
+                    .onTapGesture {
+                        if coordinator.phase == .readyToSelect {
+                            let impactFeedback = UIImpactFeedbackGenerator(style: .medium)
+                            impactFeedback.impactOccurred()
+                            coordinator.selectCard(task.id)
                         }
-                        .simultaneousGesture(
-                            DragGesture(minimumDistance: 0)
-                                .onChanged { _ in
-                                    if coordinator.phase == .readyToSelect && !isSelected {
-                                        hoveredCardID = task.id
-                                    }
-                                }
-                                .onEnded { _ in
-                                    hoveredCardID = nil
-                                }
-                        )
-                        .allowsHitTesting(coordinator.phase == .readyToSelect)
-                        .animation(.spring(response: 0.5, dampingFraction: 0.8), value: coordinator.phase)
-                        .animation(.spring(response: 0.25, dampingFraction: 0.7), value: hoveredCardID)
                     }
+                    .simultaneousGesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { _ in
+                                if coordinator.phase == .readyToSelect && !isSelected {
+                                    hoveredCardID = task.id
+                                }
+                            }
+                            .onEnded { _ in
+                                hoveredCardID = nil
+                            }
+                    )
+                    .allowsHitTesting(coordinator.phase == .readyToSelect)
+                    .animation(.spring(response: 0.5, dampingFraction: 0.8), value: coordinator.phase)
+                    .animation(.spring(response: 0.25, dampingFraction: 0.7), value: hoveredCardID)
                 }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     
     // MARK: - Helper Methods
@@ -292,18 +291,20 @@ struct TarotDrawView: View {
 
     /// 根据容器尺寸和卡片数量，计算合适的卡片宽度、间距和高度
     private func calculateCardLayout(in size: CGSize, cardCount: Int) -> (cardWidth: CGFloat, spacing: CGFloat, cardHeight: CGFloat) {
-        let horizontalPadding: CGFloat = 32
-        let availableWidth = max(size.width - horizontalPadding * 2, 100)
-        let cardWidth = min(160, max(120, availableWidth * 0.34))
+        let horizontalPadding: CGFloat = 24
+        let availableWidth = max(size.width - horizontalPadding * 2, 120)
+        let cardWidth = min(185, max(145, availableWidth * 0.4))
         let cardHeight = cardWidth / 0.6
         let totalCardWidth = cardWidth * CGFloat(max(cardCount, 1))
 
         let spacing: CGFloat
-        if totalCardWidth > availableWidth {
+        if cardCount <= 1 {
+            spacing = 0
+        } else if totalCardWidth > availableWidth {
             let overlap = totalCardWidth - availableWidth
-            spacing = -overlap / CGFloat(max(cardCount - 1, 1))
+            spacing = -overlap / CGFloat(cardCount - 1)
         } else {
-            spacing = (availableWidth - totalCardWidth) / CGFloat(max(cardCount - 1, 1))
+            spacing = (availableWidth - totalCardWidth) / CGFloat(cardCount - 1)
         }
 
         return (cardWidth, spacing, cardHeight)
@@ -311,9 +312,8 @@ struct TarotDrawView: View {
 
     // MARK: - Animation Logic
 
-    private func getCardXOffset(index: Int, in size: CGSize) -> CGFloat {
+    private func getCardXOffset(index: Int, layout: (cardWidth: CGFloat, spacing: CGFloat, cardHeight: CGFloat)) -> CGFloat {
         guard !drawnTasks.isEmpty else { return 0 }
-        let layout = calculateCardLayout(in: size, cardCount: drawnTasks.count)
         let mid = Double(drawnTasks.count - 1) / 2.0
         let i = Double(index)
 
@@ -321,14 +321,14 @@ struct TarotDrawView: View {
         case .shuffling:
             switch coordinator.shuffleStage {
             case .spread:
-                return CGFloat((i - mid) * layout.spacing * 0.55)
+                return CGFloat((i - mid) * layout.spacing * 0.5)
             case .interleave:
                 let tick = Double(coordinator.shuffleTick)
                 let direction = (index % 2 == 0) ? 1.0 : -1.0
-                let wobble = direction * (tick.truncatingRemainder(dividingBy: 2) == 0 ? 14.0 : -14.0)
-                return CGFloat((i - mid) * layout.spacing * 0.4) + CGFloat(wobble)
+                let wobble = direction * (tick.truncatingRemainder(dividingBy: 2) == 0 ? 12.0 : -12.0)
+                return CGFloat((i - mid) * layout.spacing * 0.35) + CGFloat(wobble)
             case .collect:
-                return CGFloat((i - mid) * layout.spacing * 0.08)
+                return CGFloat((i - mid) * layout.spacing * 0.06)
             default:
                 return 0
             }
@@ -347,21 +347,21 @@ struct TarotDrawView: View {
         }
     }
 
-    private func getCardYOffset(index: Int, in size: CGSize) -> CGFloat {
+    private func getCardYOffset(index: Int, layout: (cardWidth: CGFloat, spacing: CGFloat, cardHeight: CGFloat), containerHeight: CGFloat) -> CGFloat {
         guard !drawnTasks.isEmpty else { return 0 }
         let mid = Double(drawnTasks.count - 1) / 2.0
         let dist = abs(Double(index) - mid)
 
         switch coordinator.phase {
         case .idle:
-            return size.height * 0.5
+            return containerHeight * 0.45
 
         case .shuffling:
             switch coordinator.shuffleStage {
             case .spread:
-                return CGFloat(dist * 16.0)
+                return CGFloat(dist * 14.0)
             case .interleave:
-                return CGFloat(dist * 6.0) * (index % 2 == 0 ? 1 : -1)
+                return CGFloat(dist * 5.0) * (index % 2 == 0 ? 1 : -1)
             case .collect:
                 return 0
             default:
@@ -373,7 +373,7 @@ struct TarotDrawView: View {
 
         case .revealing(let id):
             if drawnTasks[index].id == id {
-                return -20
+                return -16
             }
             return 0
 
@@ -390,11 +390,11 @@ struct TarotDrawView: View {
         case .shuffling:
             switch coordinator.shuffleStage {
             case .spread:
-                return .degrees((Double(index) - mid) * 14.0)
+                return .degrees((Double(index) - mid) * 12.0)
             case .interleave:
                 let tick = Double(coordinator.shuffleTick)
-                let base = (Double(index) - mid) * 3.0
-                let wobble = (index % 2 == 0 ? 1.0 : -1.0) * (tick.truncatingRemainder(dividingBy: 2) == 0 ? 3.0 : -3.0)
+                let base = (Double(index) - mid) * 2.5
+                let wobble = (index % 2 == 0 ? 1.0 : -1.0) * (tick.truncatingRemainder(dividingBy: 2) == 0 ? 2.5 : -2.5)
                 return .degrees(base + wobble)
             case .collect:
                 return .degrees(0)
@@ -403,7 +403,7 @@ struct TarotDrawView: View {
             }
 
         case .readyToSelect:
-            return .degrees((Double(index) - mid) * 7.0)
+            return .degrees((Double(index) - mid) * 6.0)
 
         default:
             return .zero
@@ -412,19 +412,19 @@ struct TarotDrawView: View {
 
     private func getCardScale(index: Int, isSelected: Bool, isOther: Bool, isHovered: Bool = false) -> CGFloat {
         if isSelected {
-            return 1.12
+            return 1.1
         }
         if isOther {
-            return 0.82
+            return 0.85
         }
         if isHovered {
-            return 1.05
+            return 1.04
         }
 
         if case .shuffling = coordinator.phase {
             switch coordinator.shuffleStage {
             case .spread, .interleave:
-                return 0.96
+                return 0.97
             case .collect:
                 return 1.0
             default:
