@@ -39,112 +39,114 @@ struct TarotResultView: View {
                 initialValue: AnimationValues(),
                 trigger: animationTrigger
             ) { values in
-                ScrollView(showsIndicators: false) {
-                    GeometryReader { geo in
-                        ZStack {
-                            // 1. Dynamic Atmosphere Background
-                            backgroundLayer(task: task)
-                                .blur(radius: values.blurRadius)
-                                .animation(.easeInOut(duration: 0.5), value: values.blurRadius)
-                        }
-                        .frame(height: geo.size.height)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                ZStack {
+                    // 1. Background - full screen
+                    backgroundLayer(task: task)
+                        .blur(radius: values.blurRadius)
                         .ignoresSafeArea()
-                    }
-                    .frame(height: 0)
 
-                    VStack(spacing: 0) {
-                        // Top Spacer for final layout - 使用 safeAreaInset 友好的高度
-                        Spacer().frame(height: 80)
+                    // 2. Content
+                    ScrollView(showsIndicators: false) {
+                        VStack(spacing: 0) {
+                            Spacer().frame(height: 70)
 
-                        // Card Container
-                        ZStack {
-                            // Back (Pattern)
-                            CardBackView()
-                                .frame(width: 220, height: 370)
-                                .rotation3DEffect(
-                                    .degrees(0),
-                                    axis: (x: 0.0, y: 1.0, z: 0.0)
-                                )
-                                .opacity(values.rotation < 90 ? 1 : 0)
+                            // Card Container
+                            ZStack {
+                                // Back
+                                CardBackView()
+                                    .frame(width: 200, height: 335)
+                                    .rotation3DEffect(
+                                        .degrees(0),
+                                        axis: (x: 0.0, y: 1.0, z: 0.0)
+                                    )
+                                    .opacity(values.rotation < 90 ? 1 : 0)
 
-                            // Front (Content)
-                            CardFrontView(task: task, style: PersonalityStyleAdapter(type: .default))
-                                .frame(width: 220, height: 370)
-                                .rotation3DEffect(
-                                    .degrees(180),
-                                    axis: (x: 0.0, y: 1.0, z: 0.0)
-                                )
-                                .opacity(values.rotation >= 90 ? 1 : 0)
+                                // Front
+                                CardFrontView(task: task, style: PersonalityStyleAdapter(type: .default))
+                                    .frame(width: 200, height: 335)
+                                    .rotation3DEffect(
+                                        .degrees(180),
+                                        axis: (x: 0.0, y: 1.0, z: 0.0)
+                                    )
+                                    .opacity(values.rotation >= 90 ? 1 : 0)
 
-                            // Inner Glow (Flash at 90 deg)
-                            RoundedRectangle(cornerRadius: 16)
-                                .strokeBorder(Color.white, lineWidth: 2)
-                                .background(Color.white.opacity(0.2))
-                                .opacity(values.innerGlowOpacity)
-                                .blendMode(.plusLighter)
-                                .frame(width: 220, height: 370)
-                        }
-                        .rotation3DEffect(
-                            .degrees(values.rotation),
-                            axis: (x: 0.0, y: 1.0, z: 0.0),
-                            perspective: 0.6
-                        )
-                        .scaleEffect(values.scale)
-                        .offset(y: values.verticalOffset)
-                        .shadow(
-                            color: Color.black.opacity(0.1),
-                            radius: 15,
-                            x: 0,
-                            y: 5
-                        )
+                                // Inner Glow at 90°
+                                RoundedRectangle(cornerRadius: 16)
+                                    .strokeBorder(Color.white, lineWidth: 2)
+                                    .background(Color.white.opacity(0.15))
+                                    .opacity(values.innerGlowOpacity)
+                                    .blendMode(.plusLighter)
+                                    .frame(width: 200, height: 335)
+                            }
+                            .rotation3DEffect(
+                                .degrees(values.rotation),
+                                axis: (x: 0.0, y: 1.0, z: 0.0),
+                                perspective: 0.6
+                            )
+                            .scaleEffect(values.scale)
+                            .offset(y: values.verticalOffset)
+                            .shadow(
+                                color: Color.black.opacity(0.12),
+                                radius: 20,
+                                x: 0,
+                                y: 8
+                            )
 
-                        // Information Flow
-                        if animationTrigger {
+                            // Information Flow
                             contentInfoLayer(task: task)
                                 .opacity(values.contentOpacity)
-                                .offset(y: (1 - values.contentOpacity) * 20)
-                        } else {
-                            Spacer().frame(height: 200)
-                        }
+                                .offset(y: (1 - values.contentOpacity) * 30)
 
-                        Spacer().frame(height: 20)
+                            Spacer().frame(height: 40)
+                        }
+                        .padding(.bottom, 20)
                     }
-                    .padding(.bottom, 20)
                 }
             } keyframes: { _ in
+                // 卡片从下方飞入
                 KeyframeTrack(\.verticalOffset) {
-                    SpringKeyframe(0, duration: 0.8, spring: .init(response: 0.6, dampingRatio: 0.8))
+                    SpringKeyframe(0, duration: 0.9, spring: .init(response: 0.65, dampingRatio: 0.75))
                 }
 
+                // 挤压-拉伸-回弹
                 KeyframeTrack(\.scale) {
-                    LinearKeyframe(1.0, duration: 0.1)
-                    CubicKeyframe(0.97, duration: 0.35)
-                    CubicKeyframe(1.0, duration: 0.35)
+                    LinearKeyframe(1.0, duration: 0.15)
+                    CubicKeyframe(0.95, duration: 0.15)   // anticipation 挤压
+                    CubicKeyframe(1.03, duration: 0.35)   // overshoot 拉伸
+                    CubicKeyframe(1.0, duration: 0.35)    // settle 回弹
                 }
 
+                // 翻转：预备→过冲→回弹
                 KeyframeTrack(\.rotation) {
-                    LinearKeyframe(0, duration: 0.1)
-                    CubicKeyframe(180, duration: 0.7)
+                    LinearKeyframe(0, duration: 0.15)
+                    CubicKeyframe(-10, duration: 0.15)    // 向后预备
+                    CubicKeyframe(195, duration: 0.45)    // 快速翻转过冲
+                    CubicKeyframe(180, duration: 0.3)     // 回弹到位
                 }
 
+                // 闪光：翻转经过 90° 时最强
                 KeyframeTrack(\.innerGlowOpacity) {
-                    LinearKeyframe(0, duration: 0.1)
-                    CubicKeyframe(0.6, duration: 0.35)
-                    CubicKeyframe(0, duration: 0.35)
+                    LinearKeyframe(0, duration: 0.15)
+                    CubicKeyframe(0.8, duration: 0.3)     // 峰值
+                    CubicKeyframe(0, duration: 0.3)       // 消退
+                    CubicKeyframe(0.15, duration: 0.2)    // 微光残留
+                    CubicKeyframe(0, duration: 0.25)      // 完全消失
                 }
 
+                // 背景轻微模糊（聚焦到卡片）
                 KeyframeTrack(\.blurRadius) {
-                    LinearKeyframe(0, duration: 1.0)
+                    LinearKeyframe(0, duration: 1.1)
+                    CubicKeyframe(3, duration: 0.3)
                 }
 
+                // 内容延迟优雅出现
                 KeyframeTrack(\.contentOpacity) {
-                    LinearKeyframe(0, duration: 0.7)
-                    CubicKeyframe(1.0, duration: 0.3)
+                    LinearKeyframe(0, duration: 1.0)
+                    CubicKeyframe(1.0, duration: 0.4)
                 }
             }
             .onAppear {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                     animationTrigger = true
                 }
             }

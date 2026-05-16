@@ -38,45 +38,48 @@ final class TarotAnimationCoordinator {
     func startDrawing() {
         guard phase == .idle else { return }
 
-        // 1. 进入洗牌模式
-        withAnimation {
+        withAnimation(.easeOut(duration: 0.3)) {
             phase = .shuffling
         }
 
         Task {
-            // 阶段 1: 展开 (Spread)
-            withAnimation(.spring(response: 0.6, dampingFraction: 0.8)) {
+            // 阶段 1: 展开 (Spread) - 优雅扇形展开
+            withAnimation(.spring(response: 0.7, dampingFraction: 0.75)) {
                 shuffleStage = .spread
             }
-            try? await Task.sleep(nanoseconds: 600_000_000) // 0.6s
+            try? await Task.sleep(nanoseconds: 700_000_000)
 
-            // 阶段 2: 交错 (Interleave)
+            // 展开完成触感
+            UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.4)
+
+            // 阶段 2: 交错 (Interleave) - 快速切牌感
             shuffleStage = .interleave
 
-            // 模拟交错动作 (多次)
-            for i in 0..<4 {
-                withAnimation(.easeInOut(duration: 0.15)) {
+            for i in 0..<5 {
+                withAnimation(.easeInOut(duration: 0.12)) {
                     self.shuffleTick = i
                 }
-                // 轻微触感
-                let generator = UIImpactFeedbackGenerator(style: .soft)
-                generator.impactOccurred(intensity: 0.6)
-
-                try? await Task.sleep(nanoseconds: 150_000_000) // 0.15s
+                let intensity = 0.3 + Double(i) * 0.12
+                UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: intensity)
+                try? await Task.sleep(nanoseconds: 120_000_000)
             }
 
-            // 阶段 3: 回收 (Collect)
-            withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) {
+            // 阶段 3: 回收 (Collect) - 聚拢准备
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) {
                 shuffleStage = .collect
                 shuffleTick = 0
             }
-            try? await Task.sleep(nanoseconds: 400_000_000) // 0.4s
+            try? await Task.sleep(nanoseconds: 450_000_000)
 
-            // 准备就绪
-            let generator = UIImpactFeedbackGenerator(style: .light)
-            generator.impactOccurred()
+            // 微停顿 - 营造"命运即将揭晓"的期待感
+            UIImpactFeedbackGenerator(style: .rigid).impactOccurred(intensity: 0.2)
+            try? await Task.sleep(nanoseconds: 250_000_000)
 
-            withAnimation(.spring(response: 0.6, dampingFraction: 0.8)) {
+            // 阶段 4: 最终展开到选牌状态
+            let readyGenerator = UIImpactFeedbackGenerator(style: .medium)
+            readyGenerator.impactOccurred(intensity: 0.5)
+
+            withAnimation(.spring(response: 0.65, dampingFraction: 0.7)) {
                 phase = .readyToSelect
                 shuffleStage = .none
             }
@@ -85,28 +88,27 @@ final class TarotAnimationCoordinator {
 
     /// 用户选择卡牌
     func selectCard(_ id: UUID) {
-        // 防止重复点击
         guard phase == .readyToSelect else { return }
 
         selectedCardID = id
 
-        // 触发 Haptic
-        let generator = UIImpactFeedbackGenerator(style: .heavy)
-        generator.impactOccurred()
+        // 双触感：选中确认 + 命运锁定
+        UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+            UIImpactFeedbackGenerator(style: .rigid).impactOccurred(intensity: 0.6)
+        }
 
-        // 进入翻牌阶段
-        withAnimation(.spring(response: 0.6, dampingFraction: 0.7)) {
+        // 进入翻牌阶段 - 其他卡牌淡出，选中卡牌上浮放大
+        withAnimation(.spring(response: 0.55, dampingFraction: 0.72)) {
             phase = .revealing(id)
             otherCardsOpacity = 0.0
         }
 
         // 自动跳转到结果页
         Task {
-            // 等待卡牌移动到中间的动画完成 (0.6s)
-            try? await Task.sleep(nanoseconds: 600_000_000)
+            try? await Task.sleep(nanoseconds: 550_000_000)
 
-            // 跳转到结果页
-            withAnimation {
+            withAnimation(.easeInOut(duration: 0.25)) {
                 phase = .completed
             }
         }
