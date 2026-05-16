@@ -1038,8 +1038,12 @@ struct BentoCard: View {
 // MARK: - Recording View
 struct RecordingView: View {
     @Bindable var task: IntegratedTask
-    @State private var showingPhotoCapture = false
-    @State private var showingSpeechRecognition = false
+    @State private var speechService = SpeechRecognitionService.shared
+    private let photoService = PhotoCaptureService.shared
+    
+    @State private var showCameraPermissionAlert = false
+    @State private var showSpeechPermissionAlert = false
+    @State private var recordingBaseText: String = ""
     
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -1054,16 +1058,36 @@ struct RecordingView: View {
                 .background(Color(uiColor: .systemGray6))
                 .clipShape(RoundedRectangle(cornerRadius: 12))
             
-            // 操作按钮行 - 统一风格
+            // 录音状态显示
+            if speechService.isRecording {
+                HStack(spacing: 8) {
+                    Circle()
+                        .fill(Color.red)
+                        .frame(width: 8, height: 8)
+                        .shadow(color: .red.opacity(0.5), radius: 4)
+                    
+                    Text("Listening...")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                    
+                    Spacer()
+                    
+                    Text(speechService.transcript)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 4)
+            }
+            
+            // 操作按钮行
             HStack(spacing: 12) {
-                // 语音输入按钮
-                Button(action: {
-                    showingSpeechRecognition = true
-                }) {
+                // 语音输入按钮 - 内联录音
+                Button(action: toggleRecording) {
                     HStack(spacing: 6) {
-                        Image(systemName: "mic.fill")
+                        Image(systemName: speechService.isRecording ? "stop.fill" : "mic.fill")
                             .font(.system(size: 14, weight: .medium))
-                        Text("Voice")
+                        Text(speechService.isRecording ? "Stop" : "Voice")
                             .font(.system(size: 13, weight: .medium))
                     }
                     .foregroundColor(.white)
@@ -1071,7 +1095,9 @@ struct RecordingView: View {
                     .padding(.vertical, 8)
                     .background(
                         LinearGradient(
-                            colors: [Color.purple.opacity(0.8), Color.purple.opacity(0.6)],
+                            colors: speechService.isRecording
+                                ? [Color.red.opacity(0.8), Color.red.opacity(0.6)]
+                                : [Color.purple.opacity(0.8), Color.purple.opacity(0.6)],
                             startPoint: .leading,
                             endPoint: .trailing
                         )
@@ -1080,10 +1106,8 @@ struct RecordingView: View {
                 }
                 .buttonStyle(PlainButtonStyle())
                 
-                // 拍照按钮
-                Button(action: {
-                    showingPhotoCapture = true
-                }) {
+                // 拍照按钮 - 直接打开相机
+                Button(action: capturePhoto) {
                     HStack(spacing: 6) {
                         Image(systemName: "camera.fill")
                             .font(.system(size: 14, weight: .medium))
@@ -1105,25 +1129,6 @@ struct RecordingView: View {
                 .buttonStyle(PlainButtonStyle())
                 
                 Spacer()
-            }
-            .sheet(isPresented: $showingSpeechRecognition) {
-                NavigationStack {
-                    SpeechRecognitionSheet { transcript in
-                        // 只在获得非空转录结果时追加
-                        if !transcript.isEmpty {
-                            if task.recordingText.isEmpty {
-                                task.recordingText = transcript
-                            } else {
-                                task.recordingText += "\n" + transcript
-                            }
-                        }
-                    }
-                }
-            }
-            .sheet(isPresented: $showingPhotoCapture) {
-                PhotoCaptureView { photoData in
-                    task.recordingPhotos.append(photoData)
-                }
             }
             
             // 显示已拍摄的照片
@@ -1165,13 +1170,134 @@ struct RecordingView: View {
         .padding(24)
         .background(.ultraThinMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .alert("需要相机权限", isPresented: $showCameraPermissionAlert) {
+            Button("去设置") {
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    UIApplication.shared.open(url)
+                }
+            }
+            Button("取消", role: .cancel) { }
+        } message: {
+            Text("请在设置中开启相机权限，以便拍摄任务照片")
+        }
+        .alert("需要语音识别权限", isPresented: $showSpeechPermissionAlert) {
+            Button("去设置") {
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    UIApplication.shared.open(url)
+                }
+            }
+            Button("取消", role: .cancel) { }
+        } message: {
+            Text("请在设置中开启语音识别权限，以便将语音转为文字")
+        }
+        .onDisappear {
+            if speechService.isRecording {
+                speechService.stopRecording()
+            }
+            speechService.onTranscriptUpdate = nil
+            speechService.onError = nil
+        }
+    }
+    
+    private func toggleRecording() {
+        if speechService.isRecording {
+            speechService.stopRecording()
+        } else {
+            startRecording()
+        }
+    }
+    
+    private func startRecording() {
+        speechService.checkAuthorizationStatus()
+        
+        switch speechService.authorizationStatus {
+        case .authorized:
+            do {
+                recordingBaseText = task.recordingText
+                speechService.resetTranscript()
+                try speechService.startRecording()
+                speechService.onTranscriptUpdate = { transcript in
+                    if recordingBaseText.isEmpty {
+                        task.recordingText = transcript
+                    } else {
+                        task.recordingText = recordingBaseText + "\n" + transcript
+                    }
+                }
+            } catch {
+                print("Failed to start recording: \(error.localizedDescription)")
+            }
+            
+        case .notDetermined:
+            Task {
+                let status = await speechService.requestAuthorization()
+                if status == .authorized {
+                    await MainActor.run {
+                        do {
+                            recordingBaseText = task.recordingText
+                            speechService.resetTranscript()
+                            try speechService.startRecording()
+                            speechService.onTranscriptUpdate = { transcript in
+                                if recordingBaseText.isEmpty {
+                                    task.recordingText = transcript
+                                } else {
+                                    task.recordingText = recordingBaseText + "\n" + transcript
+                                }
+                            }
+                        } catch {
+                            print("Failed to start recording: \(error.localizedDescription)")
+                        }
+                    }
+                }
+            }
+            
+        case .denied, .restricted:
+            showSpeechPermissionAlert = true
+            
+        @unknown default:
+            showSpeechPermissionAlert = true
+        }
+    }
+    
+    private func capturePhoto() {
+        photoService.checkCameraPermission()
+        
+        switch photoService.authorizationStatus {
+        case .authorized:
+            photoService.presentCameraWithSwiftUI { photoData in
+                if let data = photoData {
+                    task.recordingPhotos.append(data)
+                }
+            }
+            
+        case .notDetermined:
+            Task {
+                let status = await photoService.requestCameraPermission()
+                if status == .authorized {
+                    await MainActor.run {
+                        photoService.presentCameraWithSwiftUI { photoData in
+                            if let data = photoData {
+                                task.recordingPhotos.append(data)
+                            }
+                        }
+                    }
+                }
+            }
+            
+        case .denied, .restricted:
+            showCameraPermissionAlert = true
+            
+        @unknown default:
+            showCameraPermissionAlert = true
+        }
     }
 }
 
 // MARK: - Execution Photo Capture View
 struct ExecutionPhotoCaptureView: View {
     @Bindable var task: IntegratedTask
-    @State private var showingPhotoCapture = false
+    private let photoService = PhotoCaptureService.shared
+    
+    @State private var showCameraPermissionAlert = false
     
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -1188,10 +1314,8 @@ struct ExecutionPhotoCaptureView: View {
                 Spacer()
             }
             
-            // 拍照按钮
-            Button(action: {
-                showingPhotoCapture = true
-            }) {
+            // 拍照按钮 - 直接调用相机
+            Button(action: capturePhoto) {
                 HStack(spacing: 12) {
                     Image(systemName: "camera.viewfinder")
                         .font(.system(size: 24))
@@ -1205,9 +1329,6 @@ struct ExecutionPhotoCaptureView: View {
                     }
                     
                     Spacer()
-                    
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 14, weight: .medium))
                 }
                 .foregroundColor(.white)
                 .padding(16)
@@ -1220,11 +1341,16 @@ struct ExecutionPhotoCaptureView: View {
                 )
                 .clipShape(RoundedRectangle(cornerRadius: 16))
             }
-            .sheet(isPresented: $showingPhotoCapture) {
-                PhotoCaptureView { photoData in
-                    // 保存照片到 executionPhotos
-                    task.executionPhotos.append(photoData)
+            .buttonStyle(PlainButtonStyle())
+            .alert("需要相机权限", isPresented: $showCameraPermissionAlert) {
+                Button("去设置") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        UIApplication.shared.open(url)
+                    }
                 }
+                Button("取消", role: .cancel) { }
+            } message: {
+                Text("请在设置中开启相机权限，以便拍摄任务照片")
             }
             
             // 显示已拍摄的执行照片
@@ -1245,7 +1371,6 @@ struct ExecutionPhotoCaptureView: View {
                                         .clipShape(RoundedRectangle(cornerRadius: 12))
                                         .overlay(
                                             Button(action: {
-                                                // 删除照片
                                                 task.executionPhotos.remove(at: index)
                                             }) {
                                                 Image(systemName: "xmark.circle.fill")
@@ -1268,6 +1393,39 @@ struct ExecutionPhotoCaptureView: View {
         .padding(24)
         .background(.ultraThinMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+    }
+    
+    private func capturePhoto() {
+        photoService.checkCameraPermission()
+        
+        switch photoService.authorizationStatus {
+        case .authorized:
+            photoService.presentCameraWithSwiftUI { photoData in
+                if let data = photoData {
+                    task.executionPhotos.append(data)
+                }
+            }
+            
+        case .notDetermined:
+            Task {
+                let status = await photoService.requestCameraPermission()
+                if status == .authorized {
+                    await MainActor.run {
+                        photoService.presentCameraWithSwiftUI { photoData in
+                            if let data = photoData {
+                                task.executionPhotos.append(data)
+                            }
+                        }
+                    }
+                }
+            }
+            
+        case .denied, .restricted:
+            showCameraPermissionAlert = true
+            
+        @unknown default:
+            showCameraPermissionAlert = true
+        }
     }
 }
 

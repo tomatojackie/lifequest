@@ -10,7 +10,7 @@
 ## 项目架构
 - 使用 PBXFileSystemSynchronizedRootGroup（Xcode 26 新特性）自动管理文件
 - Models 层: SwiftData @Model (UserProfile, ActiveTask, UserProgress, AchievementBadge, XPTransaction, PlayerTitle, TitleHistoryRecord, MilestoneRecord, LifeStoryRecord)
-- ViewModels 层: @Observable 模式（注意: TarotAnimationCoordinator 用的是旧 @StateObject + ObservableObject）
+- ViewModels 层: @Observable 模式（TarotAnimationCoordinator 已迁移到 @Observable + @MainActor）
 - Managers 层: 各种业务引擎（Achievement, Title, XP, Tarot, Context 等）
 - Views 层: SwiftUI 视图
 
