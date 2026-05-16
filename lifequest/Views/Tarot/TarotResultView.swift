@@ -39,51 +39,52 @@ struct TarotResultView: View {
                 initialValue: AnimationValues(),
                 trigger: animationTrigger
             ) { values in
-                ZStack {
-                    // 1. Dynamic Atmosphere Background
-                    // 背景联动: 随着卡牌翻转，背景产生模糊度变化
-                    backgroundLayer(task: task)
-                        .blur(radius: values.blurRadius)
-                        .animation(.easeInOut(duration: 0.5), value: values.blurRadius)
-                    
+                ScrollView(showsIndicators: false) {
+                    GeometryReader { geo in
+                        ZStack {
+                            // 1. Dynamic Atmosphere Background
+                            backgroundLayer(task: task)
+                                .blur(radius: values.blurRadius)
+                                .animation(.easeInOut(duration: 0.5), value: values.blurRadius)
+                        }
+                        .frame(height: geo.size.height)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .ignoresSafeArea()
+                    }
+                    .frame(height: 0)
+
                     VStack(spacing: 0) {
-                        // Top Spacer for final layout
-                        // 使用固定高度 Spacer 确保顶部空间，避免被灵动岛遮挡
-                        Spacer().frame(height: 95)
-                        
+                        // Top Spacer for final layout - 使用 safeAreaInset 友好的高度
+                        Spacer().frame(height: 80)
+
                         // Card Container
-                        // 解决闪烁与衔接: 使用 ZStack 包含牌面和牌背
                         ZStack {
                             // Back (Pattern)
                             CardBackView()
-                                .frame(width: 240, height: 400) // Fixed aspect ratio
+                                .frame(width: 220, height: 370)
                                 .rotation3DEffect(
-                                    .degrees(0), 
+                                    .degrees(0),
                                     axis: (x: 0.0, y: 1.0, z: 0.0)
                                 )
-                                // 模拟 backfaceVisibility: 旋转小于 90 度时显示背面
-                                .opacity(values.rotation < 90 ? 1 : 0) 
-                            
+                                .opacity(values.rotation < 90 ? 1 : 0)
+
                             // Front (Content)
                             CardFrontView(task: task, style: PersonalityStyleAdapter(type: .default))
-                                .frame(width: 240, height: 400)
+                                .frame(width: 220, height: 370)
                                 .rotation3DEffect(
-                                    .degrees(180), 
+                                    .degrees(180),
                                     axis: (x: 0.0, y: 1.0, z: 0.0)
                                 )
-                                // 模拟 backfaceVisibility: 旋转大于等于 90 度时显示正面
                                 .opacity(values.rotation >= 90 ? 1 : 0)
-                                
+
                             // Inner Glow (Flash at 90 deg)
-                            // 视觉高级感: 动态光泽
                             RoundedRectangle(cornerRadius: 16)
                                 .strokeBorder(Color.white, lineWidth: 2)
                                 .background(Color.white.opacity(0.2))
                                 .opacity(values.innerGlowOpacity)
                                 .blendMode(.plusLighter)
-                                .frame(width: 240, height: 400)
+                                .frame(width: 220, height: 370)
                         }
-                        // 统一旋转容器
                         .rotation3DEffect(
                             .degrees(values.rotation),
                             axis: (x: 0.0, y: 1.0, z: 0.0),
@@ -97,60 +98,52 @@ struct TarotResultView: View {
                             x: 0,
                             y: 5
                         )
-                        
+
                         // Information Flow
                         if animationTrigger {
                             contentInfoLayer(task: task)
                                 .opacity(values.contentOpacity)
                                 .offset(y: (1 - values.contentOpacity) * 20)
-                            
-                            Spacer() // Bottom spacer to center content
                         } else {
-                            Spacer()
+                            Spacer().frame(height: 200)
                         }
+
+                        Spacer().frame(height: 20)
                     }
                     .padding(.bottom, 20)
                 }
             } keyframes: { _ in
-                // 1. Single Timeline
-                // Total duration approx 0.8s - 1.0s
-                
                 KeyframeTrack(\.verticalOffset) {
-                    // Fly up from bottom (300 -> 0)
                     SpringKeyframe(0, duration: 0.8, spring: .init(response: 0.6, dampingRatio: 0.8))
                 }
-                
+
                 KeyframeTrack(\.scale) {
-                    // 1 -> 0.97 -> 1 (Subtle scale during flip)
                     LinearKeyframe(1.0, duration: 0.1)
-                    CubicKeyframe(0.97, duration: 0.35) // Scale down mid-flip
-                    CubicKeyframe(1.0, duration: 0.35) // Scale back up
+                    CubicKeyframe(0.97, duration: 0.35)
+                    CubicKeyframe(1.0, duration: 0.35)
                 }
-                
+
                 KeyframeTrack(\.rotation) {
-                    LinearKeyframe(0, duration: 0.1) // Slight delay
-                    // Flip 0 -> 180 (Duration 0.7s, easeInOut)
+                    LinearKeyframe(0, duration: 0.1)
                     CubicKeyframe(180, duration: 0.7)
                 }
-                
+
                 KeyframeTrack(\.innerGlowOpacity) {
                     LinearKeyframe(0, duration: 0.1)
-                    // Flash at 90 deg (approx 0.1 + 0.35 = 0.45s)
-                    CubicKeyframe(0.6, duration: 0.35) 
+                    CubicKeyframe(0.6, duration: 0.35)
                     CubicKeyframe(0, duration: 0.35)
                 }
-                
+
                 KeyframeTrack(\.blurRadius) {
                     LinearKeyframe(0, duration: 1.0)
                 }
-                
+
                 KeyframeTrack(\.contentOpacity) {
-                    LinearKeyframe(0, duration: 0.7) // Wait for flip
-                    CubicKeyframe(1.0, duration: 0.3) // Fade in content
+                    LinearKeyframe(0, duration: 0.7)
+                    CubicKeyframe(1.0, duration: 0.3)
                 }
             }
             .onAppear {
-                // Trigger animation
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                     animationTrigger = true
                 }

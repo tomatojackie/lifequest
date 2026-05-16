@@ -9,7 +9,7 @@ struct TarotDrawView: View {
     // MARK: - Dependencies
     
     @State private var deckEngine = TarotDeckEngine()
-    @StateObject private var coordinator = TarotAnimationCoordinator()
+    @State private var coordinator = TarotAnimationCoordinator()
     @Environment(AppFlowController.self) private var flowController
     @Environment(\.dismiss) private var dismiss
     
@@ -83,7 +83,7 @@ struct TarotDrawView: View {
                             .drawingGroup() // 优化渲染性能
                     }
                 }
-                .frame(maxHeight: .infinity)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 
                 Spacer()
                 
@@ -103,54 +103,59 @@ struct TarotDrawView: View {
     }
     
     // MARK: - Idle Deck View (初始牌堆视图)
-    
+
     private var idleDeckView: some View {
-        ZStack {
-            // 牌堆背面（多层叠加效果）
-            ForEach(0..<3) { index in
+        VStack(spacing: 0) {
+            Spacer()
+
+            ZStack {
+                // 牌堆背面（多层叠加效果）
+                ForEach(0..<3) { index in
+                    TarotCardBackView()
+                        .frame(width: 180, height: 300)
+                        .rotationEffect(.degrees(Double(index - 1) * 2))
+                        .offset(x: CGFloat(index - 1) * 3, y: CGFloat(index - 1) * 2)
+                        .shadow(color: Color.black.opacity(0.1), radius: 8, x: 0, y: 4)
+                }
+
+                // 主牌堆
                 TarotCardBackView()
                     .frame(width: 180, height: 300)
-                    .rotationEffect(.degrees(Double(index - 1) * 2))
-                    .offset(x: CGFloat(index - 1) * 3, y: CGFloat(index - 1) * 2)
-                    .shadow(color: Color.black.opacity(0.1), radius: 8, x: 0, y: 4)
-            }
-            
-            // 主牌堆
-            TarotCardBackView()
-                .frame(width: 180, height: 300)
-                .shadow(color: Color(hex: "F3E5AB").opacity(glowOpacity), radius: 20, x: 0, y: 0)
-                .overlay(
-                    // 光效层
-                    RoundedRectangle(cornerRadius: 16)
-                        .fill(
-                            RadialGradient(
-                                colors: [Color(hex: "F3E5AB").opacity(glowOpacity * 0.6), Color.clear],
-                                center: .center,
-                                startRadius: 10,
-                                endRadius: 100
+                    .shadow(color: Color(hex: "F3E5AB").opacity(glowOpacity), radius: 20, x: 0, y: 0)
+                    .overlay(
+                        // 光效层
+                        RoundedRectangle(cornerRadius: 16)
+                            .fill(
+                                RadialGradient(
+                                    colors: [Color(hex: "F3E5AB").opacity(glowOpacity * 0.6), Color.clear],
+                                    center: .center,
+                                    startRadius: 10,
+                                    endRadius: 100
+                                )
                             )
-                        )
-                        .blur(radius: 10)
-                )
-                .scaleEffect(glowOpacity == 0.6 ? 1.02 : 1.0) // 轻微脉动效果
-                .onTapGesture {
-                    startDrawing()
-                }
-                .onAppear {
-                    // 启动呼吸光效动画
-                    withAnimation(.easeInOut(duration: 2.0).repeatForever(autoreverses: true)) {
-                        glowOpacity = 0.6
+                            .blur(radius: 10)
+                    )
+                    .scaleEffect(glowOpacity == 0.6 ? 1.02 : 1.0) // 轻微脉动效果
+                    .onTapGesture {
+                        startDrawing()
                     }
-                }
-        }
-        .overlay(
-            // 提示文字
+                    .onAppear {
+                        // 启动呼吸光效动画
+                        withAnimation(.easeInOut(duration: 2.0).repeatForever(autoreverses: true)) {
+                            glowOpacity = 0.6
+                        }
+                    }
+            }
+
+            // 提示文字 - 使用固定布局避免截断
             Text("Tap to Shuffle")
                 .font(.system(size: 12, weight: .medium, design: .monospaced))
                 .tracking(1)
                 .foregroundColor(Color.gray)
-                .padding(.top, 340)
-        )
+                .padding(.top, 32)
+
+            Spacer()
+        }
     }
     
     // MARK: - Subviews

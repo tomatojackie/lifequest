@@ -6,16 +6,16 @@ import SwiftData
 struct TaskExecutionView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
-    
+
     @State private var coordinator: TaskExecutionCoordinator
-    
     @State private var showCompleteAlert = false
     @State private var showCancelAlert = false
-    
+    @State private var showPhotoCapture = false
+
     init(task: ActiveTask) {
         self._coordinator = State(initialValue: TaskExecutionCoordinator(task: task))
     }
-    
+
     var body: some View {
         VStack(spacing: 0) {
             // 顶部任务标题和计时器
@@ -25,14 +25,14 @@ struct TaskExecutionView: View {
                     .foregroundColor(.primary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal)
-                
+
                 // 大型计时器显示
                 ZStack {
                     // 进度环
                     Circle()
                         .stroke(Color.gray.opacity(0.2), lineWidth: 8)
                         .frame(width: 200, height: 200)
-                    
+
                     Circle()
                         .trim(from: 0, to: coordinator.progress)
                         .stroke(
@@ -46,13 +46,13 @@ struct TaskExecutionView: View {
                         .frame(width: 200, height: 200)
                         .rotationEffect(.degrees(-90))
                         .animation(.linear(duration: 1.0), value: coordinator.progress)
-                    
+
                     // 时间文本
                     VStack(spacing: 4) {
                         Text(coordinator.formattedElapsedTime)
                             .font(.system(size: 48, weight: .light, design: .monospaced))
                             .foregroundColor(.primary)
-                        
+
                         Text("已用时间")
                             .font(.caption)
                             .foregroundColor(.secondary)
@@ -61,13 +61,13 @@ struct TaskExecutionView: View {
             }
             .padding(.top, 20)
             .padding(.bottom, 30)
-            
+
             // 建议列表
             VStack(alignment: .leading, spacing: 12) {
                 Text("建议")
                     .font(.headline)
                     .foregroundColor(.primary)
-                
+
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
                         ForEach(suggestionList, id: \.self) { suggestion in
@@ -75,11 +75,11 @@ struct TaskExecutionView: View {
                                 Image(systemName: "lightbulb.fill")
                                     .font(.caption)
                                     .foregroundColor(.yellow)
-                                
+
                                 Text(suggestion)
                                     .font(.subheadline)
                                     .foregroundColor(.secondary)
-                                
+
                                 Spacer()
                             }
                             .padding(.vertical, 4)
@@ -91,19 +91,66 @@ struct TaskExecutionView: View {
             .background(Color(.systemGray6))
             .cornerRadius(12)
             .padding(.horizontal)
-            
+
             Spacer()
-            
-            // 拍照按钮区域
-            VStack(spacing: 12) {
-                // 拍照组件
-                PhotoCaptureView { photoData in
-                    coordinator.addPhoto(photoData)
+
+            // 已拍照片预览
+            if !coordinator.photos.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 12) {
+                        ForEach(coordinator.photos.indices, id: \.self) { index in
+                            ZStack(alignment: .topTrailing) {
+                                if let image = UIImage(data: coordinator.photos[index]) {
+                                    Image(uiImage: image)
+                                        .resizable()
+                                        .scaledToFill()
+                                        .frame(width: 64, height: 64)
+                                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                                }
+
+                                Button(action: {
+                                    coordinator.removePhoto(at: index)
+                                }) {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .font(.system(size: 14))
+                                        .foregroundColor(.white)
+                                        .background(Circle().fill(Color.black.opacity(0.6)))
+                                }
+                                .offset(x: 4, y: -4)
+                            }
+                        }
+                    }
+                    .padding(.horizontal)
                 }
+                .frame(height: 72)
             }
+
+            // 拍照按钮
+            Button(action: {
+                showPhotoCapture = true
+            }) {
+                HStack(spacing: 8) {
+                    Image(systemName: "camera.fill")
+                        .font(.system(size: 16, weight: .medium))
+                    Text("拍照记录")
+                        .font(.system(size: 15, weight: .medium))
+                }
+                .foregroundColor(.white)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity)
+                .background(
+                    LinearGradient(
+                        colors: [Color.blue.opacity(0.8), Color.purple.opacity(0.6)],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+            }
+            .buttonStyle(PlainButtonStyle())
             .padding(.horizontal)
             .padding(.bottom, 12)
-            
+
             // 底部控制按钮
             HStack(spacing: 20) {
                 // 暂停/继续按钮
@@ -119,7 +166,7 @@ struct TaskExecutionView: View {
                     .background(Color.orange)
                     .cornerRadius(12)
                 }
-                
+
                 // 完成按钮
                 Button(action: {
                     showCompleteAlert = true
@@ -157,6 +204,11 @@ struct TaskExecutionView: View {
                 }
             }
         }
+        .sheet(isPresented: $showPhotoCapture) {
+            PhotoCaptureSheet { photoData in
+                coordinator.addPhoto(photoData)
+            }
+        }
         .onAppear {
             // 自动开始计时
             coordinator.startTimer()
@@ -190,13 +242,12 @@ struct TaskExecutionView: View {
             Text("任务正在执行中，确定要返回吗？计时器将暂停。")
         }
     }
-    
+
     // MARK: - Suggestion List (Dynamic based on task)
-    
+
     private var suggestionList: [String] {
-        // 根据任务类型返回不同的建议
         let category = coordinator.task.categoryRaw ?? ""
-        
+
         if category.contains("冥想") || coordinator.task.title.contains("冥想") {
             return [
                 "找一个安静舒适的地方",
@@ -239,11 +290,11 @@ struct TaskExecutionView: View {
         for: ActiveTask.self,
         configurations: ModelConfiguration(isStoredInMemoryOnly: true)
     )
-    
+
     let task = ActiveTask.mock
     task.duration = 30 * 60 // 30 minutes
     container.mainContext.insert(task)
-    
+
     return TaskExecutionView(task: task)
         .modelContainer(container)
 }

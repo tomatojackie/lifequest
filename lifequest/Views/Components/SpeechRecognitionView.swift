@@ -4,12 +4,11 @@ import Speech
 
 /// 语音识别视图组件 - 可重用的SwiftUI视图，处理语音识别交互
 struct SpeechRecognitionView: View {
-    // 注意：不使用 private，因为 .onDisappear 修饰符需要访问此属性
-    let speechService = SpeechRecognitionService.shared
+    @State private var speechService = SpeechRecognitionService.shared
     @State private var showPermissionAlert = false
-    
+
     var onTranscriptReceived: ((String) -> Void)?
-    
+
     var body: some View {
         VStack(spacing: 16) {
             // 语音识别按钮
@@ -17,17 +16,17 @@ struct SpeechRecognitionView: View {
                 ZStack {
                     // 背景圆圈
                     Circle()
-                        .fill(speechService.isRecording ? 
-                               LinearGradient(colors: [.red.opacity(0.3), .orange.opacity(0.3)], 
-                                              startPoint: .topLeading, 
+                        .fill(speechService.isRecording ?
+                               LinearGradient(colors: [.red.opacity(0.3), .orange.opacity(0.3)],
+                                              startPoint: .topLeading,
                                               endPoint: .bottomTrailing) :
-                               LinearGradient(colors: [.blue.opacity(0.3), .purple.opacity(0.3)], 
-                                              startPoint: .topLeading, 
+                               LinearGradient(colors: [.blue.opacity(0.3), .purple.opacity(0.3)],
+                                              startPoint: .topLeading,
                                               endPoint: .bottomTrailing))
                         .frame(width: 80, height: 80)
                         .scaleEffect(speechService.isRecording ? 1.1 : 1.0)
                         .animation(.spring(response: 0.3, dampingFraction: 0.6), value: speechService.isRecording)
-                    
+
                     // 麦克风图标
                     Image(systemName: speechService.isRecording ? "mic.fill" : "mic")
                         .font(.system(size: 32))
@@ -35,7 +34,7 @@ struct SpeechRecognitionView: View {
                 }
             }
             .buttonStyle(PlainButtonStyle())
-            
+
             // 状态文本
             if speechService.isRecording {
                 Text("正在聆听...")
@@ -43,14 +42,14 @@ struct SpeechRecognitionView: View {
                     .foregroundColor(.secondary)
                     .transition(.opacity)
             }
-            
+
             // 识别结果显示
             if !speechService.transcript.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("识别结果：")
                         .font(.caption)
                         .foregroundColor(.secondary)
-                    
+
                     Text(speechService.transcript)
                         .font(.body)
                         .padding(12)
@@ -61,7 +60,7 @@ struct SpeechRecognitionView: View {
                 .padding(.horizontal)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-            
+
             // 错误提示
             if let errorMessage = speechService.errorMessage {
                 Text(errorMessage)
@@ -84,7 +83,6 @@ struct SpeechRecognitionView: View {
         }
         .onDisappear {
             // 视图消失时清理：停止录音并清除回调
-            // 这样可以避免回调被意外保留在全局单例中
             if speechService.isRecording {
                 speechService.stopRecording()
             }
@@ -96,9 +94,9 @@ struct SpeechRecognitionView: View {
             speechService.checkAuthorizationStatus()
         }
     }
-    
+
     // MARK: - Actions
-    
+
     private func toggleRecording() {
         if speechService.isRecording {
             // 停止录音
@@ -108,7 +106,7 @@ struct SpeechRecognitionView: View {
             startRecording()
         }
     }
-    
+
     private func startRecording() {
         // 检查权限
         switch speechService.authorizationStatus {
@@ -122,7 +120,7 @@ struct SpeechRecognitionView: View {
             } catch {
                 print("Failed to start recording: \(error.localizedDescription)")
             }
-            
+
         case .notDetermined:
             // 请求权限
             Task {
@@ -140,10 +138,10 @@ struct SpeechRecognitionView: View {
                     }
                 }
             }
-            
+
         case .denied, .restricted:
             showPermissionAlert = true
-            
+
         @unknown default:
             showPermissionAlert = true
         }
