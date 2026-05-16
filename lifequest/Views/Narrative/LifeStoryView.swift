@@ -195,33 +195,29 @@ struct LifeStoryView: View {
             do {
                 // 3. 生成 (模拟异步)
                 let story = try await generator.generateStory(from: prompt)
-                
-                // 4. 更新 UI & 缓存 (MainActor)
-                await MainActor.run {
-                    self.generatedStory = story
-                    self.lastGeneratedDate = Date()
-                    self.isGenerating = false
-                    
-                    // 保存到缓存
-                    cache?.saveStory(story)
-                }
+
+                // 4. 更新 UI & 缓存（已在 MainActor 上，无需 MainActor.run）
+                self.generatedStory = story
+                self.lastGeneratedDate = Date()
+                self.isGenerating = false
+
+                // 保存到缓存
+                cache?.saveStory(story)
             } catch {
-                await MainActor.run {
-                    self.isGenerating = false
-                    if let genError = error as? LifeStoryGenerator.GenerationError {
-                        switch genError {
-                        case .modelUnavailable:
-                            self.errorMessage = "本地模型不可用"
-                        case .permissionDenied:
-                            self.errorMessage = "未获得生成权限"
-                        case .inferenceFailed(let reason):
-                            self.errorMessage = "生成失败: \(reason)"
-                        case .outputTooLong:
-                            self.errorMessage = "生成内容过长"
-                        }
-                    } else {
-                        self.errorMessage = "未知错误: \(error.localizedDescription)"
+                self.isGenerating = false
+                if let genError = error as? LifeStoryGenerator.GenerationError {
+                    switch genError {
+                    case .modelUnavailable:
+                        self.errorMessage = "本地模型不可用"
+                    case .permissionDenied:
+                        self.errorMessage = "未获得生成权限"
+                    case .inferenceFailed(let reason):
+                        self.errorMessage = "生成失败: \(reason)"
+                    case .outputTooLong:
+                        self.errorMessage = "生成内容过长"
                     }
+                } else {
+                    self.errorMessage = "未知错误: \(error.localizedDescription)"
                 }
             }
         }

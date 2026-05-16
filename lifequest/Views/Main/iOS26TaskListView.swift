@@ -41,21 +41,17 @@ struct iOS26TaskListView: View {
                                         .onTapGesture {
                                             selectedTask = task
                                         }
-                                        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                        .contextMenu {
                                             Button {
                                                 completeTask(task)
                                             } label: {
                                                 Label("Complete", systemImage: "checkmark.circle.fill")
                                             }
-                                            .tint(.green)
-                                        }
-                                        .swipeActions(edge: .leading) {
                                             Button {
                                                 // Edit or other action
                                             } label: {
                                                 Label("Edit", systemImage: "pencil")
                                             }
-                                            .tint(.blue)
                                         }
                                 }
                             }

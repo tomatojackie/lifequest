@@ -38,12 +38,7 @@ final class LifeStoryGenerator {
         // let response = try await model.generate(prompt)
         
         try await Task.sleep(nanoseconds: 2_000_000_000) // 模拟 2 秒延迟
-        
-        // 4. 模拟生成失败 (随机)
-        if Bool.random() && false { // 暂时关闭随机失败以便演示
-            throw GenerationError.inferenceFailed("Engine overload")
-        }
-        
+
         // 5. 模拟生成内容 (基于 Prompt 的 Mock 响应)
         // 实际中这里是模型输出
         let mockResponse = """

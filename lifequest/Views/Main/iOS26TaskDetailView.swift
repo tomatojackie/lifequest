@@ -1,6 +1,8 @@
 import SwiftUI
 import SwiftData
 import Combine
+import UIKit
+import Speech
 
 // MARK: - Scroll Offset Preference Key
 struct ScrollOffsetKey: PreferenceKey {
@@ -92,7 +94,7 @@ enum TaskButtonStatus {
         case .starting: return "play.fill"
         case .paused: return "pause.fill"
         case .finishing: return "flag.checkered" // Changed from stop.fill
-        case .completed: return "xmark" // Close
+        case .completed: return "checkmark" // Save/Complete
         }
     }
 }
@@ -483,27 +485,6 @@ struct iOS26TaskDetailView: View {
             return "Close"
         }
     }
-    
-    private func getFabIcon() -> String {
-        switch task.phase {
-        case .preparation:
-            return "play.fill"
-        case .execution:
-            if isTimeBound {
-                if timeRemaining <= 0 {
-                    return "checkmark"
-                } else {
-                    return isTimerActive ? "pause.fill" : "play.fill"
-                }
-            } else {
-                return isTimerActive ? "pause.fill" : "play.fill"
-            }
-        case .recording:
-            return "checkmark"
-        case .completed:
-            return "xmark"
-        }
-    }
 }
 
 // MARK: - Hero Section
@@ -785,6 +766,12 @@ struct TaskContentGrid: View {
             SuggestionsCard(task: task, theme: theme)
                 .frame(maxWidth: .infinity, alignment: .leading)
             
+            // 2.5 Photo Capture for Execution Phase (Full Width Row)
+            if task.phase == .execution {
+                ExecutionPhotoCaptureView(task: task)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            
             // 3. Recording (Full Width Row)
             if task.phase == .recording || task.phase == .completed {
                 RecordingView(task: task)
@@ -1051,21 +1038,410 @@ struct BentoCard: View {
 // MARK: - Recording View
 struct RecordingView: View {
     @Bindable var task: IntegratedTask
+    @State private var showingPhotoCapture = false
+    @State private var showingSpeechRecognition = false
     
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 16) {
             Text("How did it go?")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             
+            // 文字输入框
             TextField("Write your thoughts...", text: $task.recordingText, axis: .vertical)
                 .lineLimit(4...8)
                 .padding()
                 .background(Color(uiColor: .systemGray6))
                 .clipShape(RoundedRectangle(cornerRadius: 12))
+            
+            // 操作按钮行 - 统一风格
+            HStack(spacing: 12) {
+                // 语音输入按钮
+                Button(action: {
+                    showingSpeechRecognition = true
+                }) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "mic.fill")
+                            .font(.system(size: 14, weight: .medium))
+                        Text("Voice")
+                            .font(.system(size: 13, weight: .medium))
+                    }
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(
+                        LinearGradient(
+                            colors: [Color.purple.opacity(0.8), Color.purple.opacity(0.6)],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
+                    .clipShape(Capsule())
+                }
+                .buttonStyle(PlainButtonStyle())
+                
+                // 拍照按钮
+                Button(action: {
+                    showingPhotoCapture = true
+                }) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "camera.fill")
+                            .font(.system(size: 14, weight: .medium))
+                        Text("Photo")
+                            .font(.system(size: 13, weight: .medium))
+                    }
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(
+                        LinearGradient(
+                            colors: [Color.blue.opacity(0.8), Color.blue.opacity(0.6)],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
+                    .clipShape(Capsule())
+                }
+                .buttonStyle(PlainButtonStyle())
+                
+                Spacer()
+            }
+            .sheet(isPresented: $showingSpeechRecognition) {
+                NavigationStack {
+                    SpeechRecognitionSheet { transcript in
+                        // 只在获得非空转录结果时追加
+                        if !transcript.isEmpty {
+                            if task.recordingText.isEmpty {
+                                task.recordingText = transcript
+                            } else {
+                                task.recordingText += "\n" + transcript
+                            }
+                        }
+                    }
+                }
+            }
+            .sheet(isPresented: $showingPhotoCapture) {
+                PhotoCaptureView { photoData in
+                    task.recordingPhotos.append(photoData)
+                }
+            }
+            
+            // 显示已拍摄的照片
+            if !task.recordingPhotos.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Photos (\(task.recordingPhotos.count))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(0..<task.recordingPhotos.count, id: \.self) { index in
+                                if let uiImage = UIImage(data: task.recordingPhotos[index]) {
+                                    ZStack(alignment: .topTrailing) {
+                                        Image(uiImage: uiImage)
+                                            .resizable()
+                                            .scaledToFill()
+                                            .frame(width: 80, height: 80)
+                                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                                        
+                                        Button(action: {
+                                            task.recordingPhotos.remove(at: index)
+                                        }) {
+                                            Image(systemName: "xmark.circle.fill")
+                                                .font(.system(size: 18))
+                                                .foregroundColor(.white)
+                                                .background(Color.black.opacity(0.5))
+                                                .clipShape(Circle())
+                                        }
+                                        .offset(x: 4, y: -4)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
         .padding(24)
         .background(.ultraThinMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+    }
+}
+
+// MARK: - Execution Photo Capture View
+struct ExecutionPhotoCaptureView: View {
+    @Bindable var task: IntegratedTask
+    @State private var showingPhotoCapture = false
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Image(systemName: "camera.fill")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundColor(.blue)
+                
+                Text("Document Your Progress")
+                    .font(.subheadline)
+                    .fontWeight(.medium)
+                    .foregroundStyle(.secondary)
+                
+                Spacer()
+            }
+            
+            // 拍照按钮
+            Button(action: {
+                showingPhotoCapture = true
+            }) {
+                HStack(spacing: 12) {
+                    Image(systemName: "camera.viewfinder")
+                        .font(.system(size: 24))
+                    
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Take Photo")
+                            .font(.system(size: 16, weight: .semibold))
+                        Text("Capture your work in progress")
+                            .font(.system(size: 12))
+                            .opacity(0.8)
+                    }
+                    
+                    Spacer()
+                    
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 14, weight: .medium))
+                }
+                .foregroundColor(.white)
+                .padding(16)
+                .background(
+                    LinearGradient(
+                        colors: [Color.blue, Color.purple],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+            }
+            .sheet(isPresented: $showingPhotoCapture) {
+                PhotoCaptureView { photoData in
+                    // 保存照片到 executionPhotos
+                    task.executionPhotos.append(photoData)
+                }
+            }
+            
+            // 显示已拍摄的执行照片
+            if !task.executionPhotos.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Captured Photos (\(task.executionPhotos.count))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(0..<task.executionPhotos.count, id: \.self) { index in
+                                if let uiImage = UIImage(data: task.executionPhotos[index]) {
+                                    Image(uiImage: uiImage)
+                                        .resizable()
+                                        .scaledToFill()
+                                        .frame(width: 100, height: 100)
+                                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                                        .overlay(
+                                            Button(action: {
+                                                // 删除照片
+                                                task.executionPhotos.remove(at: index)
+                                            }) {
+                                                Image(systemName: "xmark.circle.fill")
+                                                    .font(.system(size: 20))
+                                                    .foregroundColor(.white)
+                                                    .background(Color.black.opacity(0.5))
+                                                    .clipShape(Circle())
+                                            }
+                                            .padding(4),
+                                            alignment: .topTrailing
+                                        )
+                                }
+                            }
+                        }
+                    }
+                }
+                .padding(.top, 8)
+            }
+        }
+        .padding(24)
+        .background(.ultraThinMaterial)
+        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+    }
+}
+
+// MARK: - Speech Recognition Sheet
+struct SpeechRecognitionSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var transcript: String = ""
+    @State private var isRecording = false
+    @State private var errorMessage: String?
+    private let speechService = SpeechRecognitionService.shared
+    
+    var onTranscriptConfirmed: ((String) -> Void)?
+    
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 24) {
+                Spacer()
+                
+                // 录音状态指示器
+                ZStack {
+                    Circle()
+                        .fill(isRecording ? Color.red.opacity(0.15) : Color.purple.opacity(0.1))
+                        .frame(width: 120, height: 120)
+                        .scaleEffect(isRecording ? 1.1 : 1.0)
+                        .animation(.easeInOut(duration: 1.0).repeatForever(autoreverses: true), value: isRecording)
+                    
+                    Button(action: toggleRecording) {
+                        Image(systemName: isRecording ? "stop.fill" : "mic.fill")
+                            .font(.system(size: 36, weight: .medium))
+                            .foregroundColor(isRecording ? .red : .purple)
+                            .frame(width: 80, height: 80)
+                            .background(
+                                Circle()
+                                    .fill(isRecording ? Color.red.opacity(0.2) : Color.purple.opacity(0.15))
+                            )
+                    }
+                    .buttonStyle(PlainButtonStyle())
+                }
+                
+                // 状态文字
+                Text(isRecording ? "Listening..." : "Tap to speak")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                
+                // 识别结果
+                if !transcript.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Transcript")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .padding(.horizontal)
+                        
+                        ScrollView {
+                            Text(transcript)
+                                .font(.body)
+                                .padding()
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .frame(maxHeight: 200)
+                        .background(Color(uiColor: .systemGray6))
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                        .padding(.horizontal)
+                    }
+                }
+                
+                // 错误提示
+                if let error = errorMessage {
+                    Text(error)
+                        .font(.caption)
+                        .foregroundColor(.red)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal)
+                }
+                
+                Spacer()
+                
+                // 确认按钮
+                if !transcript.isEmpty {
+                    Button(action: confirmTranscript) {
+                        HStack {
+                            Image(systemName: "checkmark")
+                            Text("Use This Text")
+                        }
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(
+                            LinearGradient(
+                                colors: [Color.purple, Color.purple.opacity(0.8)],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        )
+                        .clipShape(Capsule())
+                    }
+                    .buttonStyle(PlainButtonStyle())
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 20)
+                }
+            }
+            .padding(.vertical, 20)
+            .background(Color(uiColor: .systemGroupedBackground))
+            .navigationTitle("Voice Input")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button("Cancel") {
+                        speechService.stopRecording()
+                        dismiss()
+                    }
+                }
+            }
+            .onDisappear {
+                speechService.stopRecording()
+                speechService.onTranscriptUpdate = nil
+            }
+        }
+    }
+    
+    private func toggleRecording() {
+        if isRecording {
+            speechService.stopRecording()
+            isRecording = false
+        } else {
+            startRecording()
+        }
+    }
+    
+    private func startRecording() {
+        switch speechService.authorizationStatus {
+        case .authorized:
+            do {
+                try speechService.startRecording()
+                speechService.onTranscriptUpdate = { newTranscript in
+                    transcript = newTranscript
+                }
+                isRecording = true
+                errorMessage = nil
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+            
+        case .notDetermined:
+            Task {
+                let status = await speechService.requestAuthorization()
+                if status == .authorized {
+                    await MainActor.run {
+                        do {
+                            try speechService.startRecording()
+                            speechService.onTranscriptUpdate = { newTranscript in
+                                transcript = newTranscript
+                            }
+                            isRecording = true
+                        } catch {
+                            errorMessage = error.localizedDescription
+                        }
+                    }
+                }
+            }
+            
+        case .denied, .restricted:
+            errorMessage = "语音识别权限被拒绝"
+            
+        @unknown default:
+            errorMessage = "语音识别不可用"
+        }
+    }
+    
+    private func confirmTranscript() {
+        speechService.stopRecording()
+        if !transcript.isEmpty {
+            onTranscriptConfirmed?(transcript)
+        }
+        dismiss()
     }
 }

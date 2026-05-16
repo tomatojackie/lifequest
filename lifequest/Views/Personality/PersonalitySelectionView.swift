@@ -89,9 +89,7 @@ struct PersonalitySelectionView: View {
         Task {
             let success = await viewModel.selectPersonality(type, context: modelContext, appleUserId: currentUser.appleUserId)
             if success {
-                await MainActor.run {
-                    flowController.goToMainHub()
-                }
+                flowController.goToMainHub()
             }
         }
     }

@@ -27,6 +27,10 @@ final class ActiveTask {
     var completedLocation: String?
     var completedWeather: String?
     
+    // Photos for task completion and execution
+    var completionPhotos: [Data] = []
+    var executionPhotos: [Data] = []
+    
     // 关联 UserProgress (反向关系)
     var userProgress: UserProgress?
     

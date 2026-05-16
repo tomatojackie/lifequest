@@ -1,7 +1,6 @@
 // MARK: - ProfileHomeView.swift
 import SwiftUI
 import SwiftData
-import PhotosUI
 
 // MARK: - Enums
 

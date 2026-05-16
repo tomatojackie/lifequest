@@ -284,14 +284,6 @@ struct TarotResultView: View {
         
         flowController.goToMainHub(targetTab: 1)
     }
-    
-    private func getThemeColor(for task: TarotTask) -> Color {
-        if task.tarotSymbol.contains("Sun") { return .orange }
-        if task.tarotSymbol.contains("Moon") { return .purple }
-        if task.tarotSymbol.contains("Star") { return .blue }
-        if task.arcanaType == .major { return .purple }
-        return .blue
-    }
 }
 
 #Preview {

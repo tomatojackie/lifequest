@@ -10,6 +10,10 @@ struct ActiveTaskListView: View {
     // 成就引擎状态
     @State private var achievementEngine: AchievementEngine?
     
+    // 导航状态
+    @State private var selectedTaskForExecution: ActiveTask?
+    @State private var selectedTaskForCompletion: ActiveTask?
+    
     var userProgress: UserProgress? {
         userProgresses.first
     }
@@ -64,10 +68,26 @@ struct ActiveTaskListView: View {
             } else {
                 ForEach(tasks) { task in
                     TaskRowView(task: task) {
-                        completeTask(task)
+                        // 点击完成按钮
+                        selectedTaskForCompletion = task
+                    } onTap: {
+                        // 点击任务行，进入执行界面
+                        if !task.isCompleted {
+                            selectedTaskForExecution = task
+                        }
                     }
                 }
                 .onDelete(perform: deleteTasks)
+            }
+        }
+        .sheet(item: $selectedTaskForExecution) { task in
+            NavigationStack {
+                TaskExecutionView(task: task)
+            }
+        }
+        .sheet(item: $selectedTaskForCompletion) { task in
+            NavigationStack {
+                TaskCompletionView(task: task)
             }
         }
     }
@@ -78,36 +98,6 @@ struct ActiveTaskListView: View {
         if let progress = userProgress, achievementEngine == nil {
             achievementEngine = AchievementEngine(userProgress: progress)
         }
-    }
-    
-    private func completeTask(_ task: ActiveTask) {
-        guard !task.isCompleted else { return }
-        
-        // 1. 标记完成
-        task.isCompleted = true
-        task.completedAt = Date()
-        
-        // 捕捉完成时的环境信息
-        let context = ContextMonitor.shared.currentContext
-        task.completedLocation = context.city
-        task.completedWeather = context.weatherCondition.rawValue
-        
-        // 2. 授予 XP & 3. 写入 XPTransaction
-        // AchievementEngine 已经处理了 UserProgress 更新、检查升级、解锁勋章、写入 Transaction
-        if let engine = achievementEngine {
-            engine.grantXP(amount: task.xpReward, source: "完成任务: \(task.title)")
-        } else {
-            // Fallback if engine not ready (shouldn't happen if progress exists)
-            print("Error: AchievementEngine not initialized")
-        }
-        
-        // 4. 检查等级提升 & 5. 检查称号解锁
-        // 这些逻辑也已经封装在 AchievementEngine.grantXP -> checkLevelUp 流程中
-        // 以及 TitleEngine 应该监听 UserProgress 变化或被显式调用
-        // 这里假设 AchievementEngine 负责主要的升级检查
-        
-        // 3. SwiftData 自动保存 (或显式保存)
-        // try? modelContext.save()
     }
     
     private func deleteTasks(offsets: IndexSet) {
@@ -122,54 +112,71 @@ struct ActiveTaskListView: View {
 struct TaskRowView: View {
     let task: ActiveTask
     let onComplete: () -> Void
+    let onTap: () -> Void
     
     var body: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(task.title)
-                    .font(.headline)
-                    .strikethrough(task.isCompleted, color: .secondary)
-                    .foregroundStyle(task.isCompleted ? .secondary : .primary)
-                
-                Text(task.taskDescription)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-                
-                HStack {
-                    Label("\(task.xpReward) XP", systemImage: "star.fill")
-                        .font(.caption2)
-                        .foregroundStyle(.orange)
+        Button(action: onTap) {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(task.title)
+                        .font(.headline)
+                        .strikethrough(task.isCompleted, color: .secondary)
+                        .foregroundStyle(task.isCompleted ? .secondary : .primary)
                     
-                    Text(task.createdAt.formatted(date: .numeric, time: .omitted))
-                        .font(.caption2)
-                        .foregroundStyle(.gray)
+                    Text(task.taskDescription)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                    
+                    HStack {
+                        Label("\(task.xpReward) XP", systemImage: "star.fill")
+                            .font(.caption2)
+                            .foregroundStyle(.orange)
+                        
+                        Text(task.createdAt.formatted(date: .numeric, time: .omitted))
+                            .font(.caption2)
+                            .foregroundStyle(.gray)
+                        
+                        // 显示执行时间
+                        if task.accumulatedTime > 0 {
+                            Label(formatTime(task.accumulatedTime), systemImage: "clock")
+                                .font(.caption2)
+                                .foregroundStyle(.blue)
+                        }
+                    }
+                    .padding(.top, 4)
                 }
-                .padding(.top, 4)
-            }
-            
-            Spacer()
-            
-            if task.isCompleted {
-                Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
-                    .font(.title2)
-            } else {
-                Button(action: onComplete) {
-                    Text("完成")
-                        .font(.subheadline)
-                        .fontWeight(.bold)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(Color.blue)
-                        .foregroundStyle(.white)
-                        .cornerRadius(8)
+                
+                Spacer()
+                
+                if task.isCompleted {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                        .font(.title2)
+                } else {
+                    Button(action: onComplete) {
+                        Text("完成")
+                            .font(.subheadline)
+                            .fontWeight(.bold)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(Color.blue)
+                            .foregroundStyle(.white)
+                            .cornerRadius(8)
+                    }
+                    .buttonStyle(PlainButtonStyle()) // 防止点击整行
                 }
-                .buttonStyle(PlainButtonStyle()) // 防止点击整行
             }
+            .padding(.vertical, 4)
+            .opacity(task.isCompleted ? 0.6 : 1.0)
         }
-        .padding(.vertical, 4)
-        .opacity(task.isCompleted ? 0.6 : 1.0)
+        .buttonStyle(PlainButtonStyle())
+    }
+    
+    private func formatTime(_ timeInterval: TimeInterval) -> String {
+        let minutes = Int(timeInterval) / 60
+        let seconds = Int(timeInterval) % 60
+        return String(format: "%02d:%02d", minutes, seconds)
     }
 }
 

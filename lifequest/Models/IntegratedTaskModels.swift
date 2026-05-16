@@ -63,6 +63,8 @@ class IntegratedTask: Identifiable {
     var rarity: TaskRarity
     var steps: [TaskStep]
     var recordingText: String // User input for "Recording" phase
+    var recordingPhotos: [Data] = []  // 存储任务完成时的照片
+    var executionPhotos: [Data] = []  // 存储任务执行过程中的照片
     
     // Contextual Metadata (Protocol-based in concept, but using enum/struct for simplicity here)
     var metadata: TaskMetadata?

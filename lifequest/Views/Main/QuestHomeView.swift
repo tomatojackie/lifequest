@@ -16,7 +16,6 @@ struct QuestHomeView: View {
     @Query private var userProgressList: [UserProgress]
     
     // MARK: - State
-    @State private var isRefreshing = false
     @State private var floatingXPs: [FloatingXP] = []
     @State private var screenSize: CGSize = .zero
 
@@ -150,7 +149,6 @@ struct QuestHomeView: View {
     }
     
     private func refreshQuests() async {
-        isRefreshing = true
         let engine = ContextQuestEngine(modelContext: modelContext)
         let context = ContextSnapshot(
              date: Date(),
@@ -159,7 +157,6 @@ struct QuestHomeView: View {
              locationType: .residential
          )
          engine.generateDailyQuests(context: context)
-         isRefreshing = false
     }
 }
 

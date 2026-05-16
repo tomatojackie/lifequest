@@ -46,20 +46,8 @@ class ReportGenerationService {
         let style = progress.userStyle
         let tasks = getRelevantTasks(type: type, progress: progress)
         let location = progress.currentCity ?? "Unknown City"
-        // Use current context for general report atmosphere if needed, 
-        // but individual task contexts will be prioritized in the report body.
-        let weather = "Sunny" 
-        
-        // 1. Construct the "Prompt" context
-        // In a real LLM integration, this prompt would be fed to the model.
-        let _ = """
-        Role: \(style)
-        Task: Generate a \(type == .daily ? "daily" : "weekly") report.
-        Context: Location: \(location), Weather: \(weather).
-        Completed Tasks: \(tasks.map { $0.title }.joined(separator: ", "))
-        Requirement: Use emojis, be visual, match the persona tone.
-        """
-        
+        let weather = "Sunny"
+
         // 2. Generate Content based on Persona Rules (Simulating LLM Output)
         let content = generateContent(style: style, type: type, tasks: tasks, location: location, weather: weather)
         let title = generateTitle(style: style, type: type)
@@ -85,7 +73,7 @@ class ReportGenerationService {
                 return calendar.isDateInToday(date)
             } else {
                 // Weekly: last 7 days
-                let sevenDaysAgo = calendar.date(byAdding: .day, value: -7, to: now)!
+                let sevenDaysAgo = calendar.date(byAdding: .day, value: -7, to: now) ?? now
                 return date >= sevenDaysAgo
             }
         }

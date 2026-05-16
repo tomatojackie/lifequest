@@ -101,59 +101,116 @@ private struct FlipOpacity: AnimatableModifier {
 struct CardBackView: View {
     var body: some View {
         ZStack {
-            // 1. 底色 (Light Gray with Texture)
-            Color(hex: "F9F9F9")
+            // 1. 深邃底色 - 午夜蓝紫渐变
+            RoundedRectangle(cornerRadius: 18)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color(hex: "1A0F2E"),
+                            Color(hex: "2D1B4E"),
+                            Color(hex: "1A0F2E")
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
             
-            // 2. 核心图案 (Geometric Star)
+            // 2. 装饰性外边框 - 双层烫金
+            RoundedRectangle(cornerRadius: 16)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [Color(hex: "D4AF37").opacity(0.6), Color(hex: "B8960B").opacity(0.4)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1.5
+                )
+                .padding(6)
+            
+            // 3. 内边框
+            RoundedRectangle(cornerRadius: 14)
+                .strokeBorder(Color(hex: "D4AF37").opacity(0.25), lineWidth: 0.5)
+                .padding(14)
+            
+            // 4. 中心神秘符号 - 月亮与星星
             GeometryReader { geo in
                 let w = geo.size.width
                 let h = geo.size.height
-                let center = CGPoint(x: w/2, y: h/2)
-                let size = min(w, h) * 0.5
+                let centerX = w / 2
+                let centerY = h / 2
+                let size = min(w, h) * 0.22
                 
                 ZStack {
-                    // Star Lines
-                    Path { path in
-                        for i in 0..<8 {
-                            let angle = Double(i) * 45.0 * .pi / 180.0
-                            let start = center
-                            let end = CGPoint(
-                                x: center.x + cos(angle) * size,
-                                y: center.y + sin(angle) * size
-                            )
-                            path.move(to: start)
-                            path.addLine(to: end)
-                        }
-                    }
-                    .stroke(
-                        LinearGradient(
-                            colors: [Color(hex: "D4AF37"), Color(hex: "E0BFB8")], // Gold to Rose Gold
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        style: StrokeStyle(lineWidth: 1.5, lineCap: .round)
-                    )
+                    // 外圈光环
+                    Circle()
+                        .stroke(
+                            LinearGradient(
+                                colors: [Color(hex: "D4AF37").opacity(0.3), Color(hex: "D4AF37").opacity(0.1)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            ),
+                            lineWidth: 1
+                        )
+                        .frame(width: size * 2.8, height: size * 2.8)
+                        .position(x: centerX, y: centerY)
                     
-                    // Inner Diamond
-                    Path { path in
-                        let diamondSize = size * 0.4
-                        path.move(to: CGPoint(x: center.x, y: center.y - diamondSize))
-                        path.addLine(to: CGPoint(x: center.x + diamondSize, y: center.y))
-                        path.addLine(to: CGPoint(x: center.x, y: center.y + diamondSize))
-                        path.addLine(to: CGPoint(x: center.x - diamondSize, y: center.y))
-                        path.closeSubpath()
+                    // 装饰性四角星
+                    ForEach(0..<4) { i in
+                        let angle = Double(i) * 90.0 * .pi / 180.0
+                        let orbitRadius = size * 1.6
+                        let starX = centerX + cos(angle) * orbitRadius
+                        let starY = centerY + sin(angle) * orbitRadius
+                        
+                        Image(systemName: "star.fill")
+                            .font(.system(size: 8))
+                            .foregroundColor(Color(hex: "D4AF37").opacity(0.5))
+                            .position(x: starX, y: starY)
                     }
-                    .stroke(Color(hex: "D4AF37").opacity(0.6), lineWidth: 1)
+                    
+                    // 中心月亮图标
+                    Image(systemName: "moon.stars.fill")
+                        .font(.system(size: size * 0.6, weight: .light))
+                        .foregroundStyle(
+                            LinearGradient(
+                                colors: [Color(hex: "D4AF37"), Color(hex: "F0E68C")],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .position(x: centerX, y: centerY)
+                        .shadow(color: Color(hex: "D4AF37").opacity(0.4), radius: 8, x: 0, y: 0)
                 }
             }
-            .opacity(0.8)
             
-            // 3. 极细边框 (Subtle Border)
-            RoundedRectangle(cornerRadius: 18)
-                .strokeBorder(Color(hex: "D4AF37").opacity(0.3), lineWidth: 0.5)
+            // 5. 四角装饰花纹
+            CornerOrnament()
+                .rotationEffect(.degrees(0))
+            CornerOrnament()
+                .rotationEffect(.degrees(90))
+            CornerOrnament()
+                .rotationEffect(.degrees(180))
+            CornerOrnament()
+                .rotationEffect(.degrees(270))
         }
         .clipShape(RoundedRectangle(cornerRadius: 18))
-        .shadow(color: Color.purple.opacity(0.08), radius: 20, x: 0, y: 15)
+        .shadow(color: Color.black.opacity(0.25), radius: 12, x: 0, y: 8)
+    }
+}
+
+// MARK: - Corner Ornament
+private struct CornerOrnament: View {
+    var body: some View {
+        GeometryReader { geo in
+            let size: CGFloat = 24
+            Path { path in
+                // 绘制L形装饰角
+                path.move(to: CGPoint(x: 12, y: 12 + size * 0.6))
+                path.addLine(to: CGPoint(x: 12, y: 12))
+                path.addLine(to: CGPoint(x: 12 + size * 0.6, y: 12))
+            }
+            .stroke(Color(hex: "D4AF37").opacity(0.4), lineWidth: 1.5)
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
     }
 }
 
