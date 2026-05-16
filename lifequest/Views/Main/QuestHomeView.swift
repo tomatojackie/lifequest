@@ -150,13 +150,9 @@ struct QuestHomeView: View {
     
     private func refreshQuests() async {
         let engine = ContextQuestEngine(modelContext: modelContext)
-        let context = ContextSnapshot(
-             date: Date(),
-             isRaining: false,
-             isNight: false,
-             locationType: .residential
-         )
-         engine.generateDailyQuests(context: context)
+        // 使用真实的 ContextMonitor.currentContext (EnvironmentContext)
+        let context = ContextMonitor.shared.currentContext
+        engine.generateDailyQuests(context: context)
     }
 }
 

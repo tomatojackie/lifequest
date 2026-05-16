@@ -71,8 +71,8 @@ struct QuestListView: View {
         guard let engine = contextEngine else { return }
         isRefreshing = true
         
-        // 1. 获取环境
-        let context = await engine.fetchCurrentContext()
+        // 1. 获取真实环境上下文 (从 ContextMonitor)
+        let context = ContextMonitor.shared.currentContext
         
         // 2. 生成任务 (Engine 内部会处理写入 SwiftData)
         engine.generateDailyQuests(context: context)
