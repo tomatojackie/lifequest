@@ -65,6 +65,7 @@ class IntegratedTask: Identifiable {
     var recordingText: String // User input for "Recording" phase
     var recordingPhotos: [Data] = []  // 存储任务完成时的照片
     var executionPhotos: [Data] = []  // 存储任务执行过程中的照片
+    var recordingAudioData: Data?     // 存储录音音频数据
     
     // Contextual Metadata (Protocol-based in concept, but using enum/struct for simplicity here)
     var metadata: TaskMetadata?
@@ -90,6 +91,7 @@ class IntegratedTask: Identifiable {
         rarity: TaskRarity = .common,
         steps: [TaskStep] = [],
         recordingText: String = "",
+        recordingAudioData: Data? = nil,
         metadata: TaskMetadata? = nil,
         sourceTaskID: UUID? = nil,
         startedAt: Date? = nil,
@@ -108,6 +110,7 @@ class IntegratedTask: Identifiable {
         self.rarity = rarity
         self.steps = steps
         self.recordingText = recordingText
+        self.recordingAudioData = recordingAudioData
         self.metadata = metadata
         self.sourceTaskID = sourceTaskID
         self.startedAt = startedAt
@@ -254,6 +257,7 @@ class TaskFactory {
             rarity: rarity,
             steps: steps,
             recordingText: activeTask.recordingText ?? "",
+            recordingAudioData: activeTask.recordingAudioData,
             sourceTaskID: activeTask.id,
             startedAt: activeTask.startedAt,
             firstStartedAt: activeTask.firstStartedAt,

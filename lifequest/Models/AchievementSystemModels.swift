@@ -31,6 +31,9 @@ final class ActiveTask {
     var completionPhotos: [Data] = []
     var executionPhotos: [Data] = []
     
+    // Audio recording for task completion
+    var recordingAudioData: Data?
+    
     // 关联 UserProgress (反向关系)
     var userProgress: UserProgress?
     
@@ -44,6 +47,7 @@ final class ActiveTask {
         sourceTarotTaskID: UUID? = nil,
         categoryRaw: String? = nil,
         recordingText: String? = nil,
+        recordingAudioData: Data? = nil,
         startedAt: Date? = nil,
         firstStartedAt: Date? = nil,
         duration: TimeInterval = 45 * 60,
@@ -61,6 +65,7 @@ final class ActiveTask {
         self.sourceTarotTaskID = sourceTarotTaskID
         self.categoryRaw = categoryRaw
         self.recordingText = recordingText
+        self.recordingAudioData = recordingAudioData
         self.startedAt = startedAt
         self.firstStartedAt = firstStartedAt
         self.duration = duration

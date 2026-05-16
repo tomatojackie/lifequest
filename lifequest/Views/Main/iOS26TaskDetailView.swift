@@ -450,6 +450,10 @@ struct iOS26TaskDetailView: View {
         let now = Date()
         activeTask.completedAt = now
         
+        // Save recording data
+        activeTask.recordingText = task.recordingText.isEmpty ? nil : task.recordingText
+        activeTask.recordingAudioData = task.recordingAudioData
+        
         // Update view model
         task.completedAt = now
         
@@ -1036,19 +1040,34 @@ struct BentoCard: View {
 
 
 
+// MARK: - Recording Mode
+enum RecordingMode: String, CaseIterable {
+    case transcript = "转文字"
+    case audio = "存音频"
+    
+    var icon: String {
+        switch self {
+        case .transcript: return "text.bubble"
+        case .audio: return "waveform"
+        }
+    }
+}
+
 // MARK: - Recording View
 struct RecordingView: View {
     @Bindable var task: IntegratedTask
     @State private var speechService = SpeechRecognitionService.shared
+    @State private var audioService = AudioRecordingService.shared
     private let photoService = PhotoCaptureService.shared
     
     @State private var showCameraPermissionAlert = false
     @State private var showSpeechPermissionAlert = false
     @State private var recordingBaseText: String = ""
     @State private var showRecordingSaved = false
-    @State private var showPhotoSourcePicker = false
     @State private var showPhotoPicker = false
     @State private var selectedPhotoItem: PhotosPickerItem?
+    @State private var recordingMode: RecordingMode = .transcript
+    @State private var showAudioSaved = false
     
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -1063,8 +1082,8 @@ struct RecordingView: View {
                 .background(Color(uiColor: .systemGray6))
                 .clipShape(RoundedRectangle(cornerRadius: 12))
             
-            // 录音状态显示
-            if speechService.isRecording {
+            // 语音转文字状态显示
+            if speechService.isRecording && recordingMode == .transcript {
                 HStack(spacing: 8) {
                     Circle()
                         .fill(Color.red)
@@ -1085,6 +1104,28 @@ struct RecordingView: View {
                 .padding(.horizontal, 4)
             }
             
+            // 音频录制状态显示
+            if audioService.isRecording && recordingMode == .audio {
+                HStack(spacing: 8) {
+                    Circle()
+                        .fill(Color.red)
+                        .frame(width: 8, height: 8)
+                        .shadow(color: .red.opacity(0.5), radius: 4)
+                    
+                    Text("Recording \(AudioRecordingService.formatDuration(audioService.recordedDuration))")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                    
+                    Spacer()
+                }
+                .padding(.horizontal, 4)
+            }
+            
+            // 已保存的音频播放器
+            if let audioData = task.recordingAudioData, !audioService.isRecording {
+                AudioPlayerView(audioData: audioData, audioService: audioService)
+            }
+            
             // 录音保存确认提示
             if showRecordingSaved {
                 HStack(spacing: 6) {
@@ -1102,42 +1143,60 @@ struct RecordingView: View {
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
             
+            if showAudioSaved {
+                HStack(spacing: 6) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.caption)
+                        .foregroundColor(.green)
+                    
+                    Text("音频已保存")
+                        .font(.caption)
+                        .foregroundColor(.green)
+                    
+                    Spacer()
+                }
+                .padding(.horizontal, 4)
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+            
+            // 录音模式选择
+            Picker("录音模式", selection: $recordingMode) {
+                ForEach(RecordingMode.allCases, id: \.self) { mode in
+                    Label(mode.rawValue, systemImage: mode.icon)
+                        .tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+            .disabled(speechService.isRecording || audioService.isRecording)
+            
             // 操作按钮行
-            HStack(spacing: 12) {
-                // 语音输入按钮 - 内联录音
+            HStack(spacing: 10) {
+                // 语音/录音按钮
                 Button(action: toggleRecording) {
                     HStack(spacing: 6) {
-                        Image(systemName: speechService.isRecording ? "stop.fill" : "mic.fill")
+                        Image(systemName: recordingIcon)
                             .font(.system(size: 14, weight: .medium))
-                        Text(speechService.isRecording ? "Stop" : "Voice")
+                        Text(recordingButtonText)
                             .font(.system(size: 13, weight: .medium))
                     }
                     .foregroundColor(.white)
-                    .padding(.horizontal, 14)
+                    .padding(.horizontal, 12)
                     .padding(.vertical, 8)
-                    .background(
-                        LinearGradient(
-                            colors: speechService.isRecording
-                                ? [Color.red.opacity(0.8), Color.red.opacity(0.6)]
-                                : [Color.purple.opacity(0.8), Color.purple.opacity(0.6)],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
-                    )
+                    .background(recordingButtonGradient)
                     .clipShape(Capsule())
                 }
                 .buttonStyle(PlainButtonStyle())
                 
-                // 拍照/相册按钮 - 弹出选择
-                Button(action: { showPhotoSourcePicker = true }) {
+                // 拍照按钮 - 直接打开相机
+                Button(action: capturePhoto) {
                     HStack(spacing: 6) {
-                        Image(systemName: "photo.fill")
+                        Image(systemName: "camera.fill")
                             .font(.system(size: 14, weight: .medium))
-                        Text("Photo")
+                        Text("拍照")
                             .font(.system(size: 13, weight: .medium))
                     }
                     .foregroundColor(.white)
-                    .padding(.horizontal, 14)
+                    .padding(.horizontal, 12)
                     .padding(.vertical, 8)
                     .background(
                         LinearGradient(
@@ -1149,11 +1208,28 @@ struct RecordingView: View {
                     .clipShape(Capsule())
                 }
                 .buttonStyle(PlainButtonStyle())
-                .confirmationDialog("选择图片来源", isPresented: $showPhotoSourcePicker, titleVisibility: .visible) {
-                    Button("拍照") { capturePhoto() }
-                    Button("从相册选择") { showPhotoPicker = true }
-                    Button("取消", role: .cancel) { }
+                
+                // 相册按钮 - 直接打开相册选择器
+                Button(action: { showPhotoPicker = true }) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "photo.fill")
+                            .font(.system(size: 14, weight: .medium))
+                        Text("相册")
+                            .font(.system(size: 13, weight: .medium))
+                    }
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(
+                        LinearGradient(
+                            colors: [Color.teal.opacity(0.8), Color.teal.opacity(0.6)],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
+                    .clipShape(Capsule())
                 }
+                .buttonStyle(PlainButtonStyle())
                 
                 Spacer()
             }
@@ -1235,34 +1311,81 @@ struct RecordingView: View {
             }
         }
         .onDisappear {
+            // 清理所有录音状态
             if speechService.isRecording {
                 speechService.stopRecording()
             }
             speechService.onTranscriptUpdate = nil
             speechService.onError = nil
+            
+            if audioService.isRecording {
+                audioService.stopRecording()
+            }
+            audioService.stopPlayback()
         }
     }
     
+    // MARK: - Computed Properties
+    
+    private var isRecordingActive: Bool {
+        speechService.isRecording || audioService.isRecording
+    }
+    
+    private var recordingIcon: String {
+        if recordingMode == .transcript {
+            return speechService.isRecording ? "stop.fill" : "mic.fill"
+        } else {
+            return audioService.isRecording ? "stop.fill" : "waveform"
+        }
+    }
+    
+    private var recordingButtonText: String {
+        if recordingMode == .transcript {
+            return speechService.isRecording ? "Stop" : "Voice"
+        } else {
+            return audioService.isRecording ? "Stop" : "Audio"
+        }
+    }
+    
+    private var recordingButtonGradient: LinearGradient {
+        if recordingMode == .transcript {
+            return speechService.isRecording
+                ? LinearGradient(colors: [Color.red.opacity(0.8), Color.red.opacity(0.6)], startPoint: .leading, endPoint: .trailing)
+                : LinearGradient(colors: [Color.purple.opacity(0.8), Color.purple.opacity(0.6)], startPoint: .leading, endPoint: .trailing)
+        } else {
+            return audioService.isRecording
+                ? LinearGradient(colors: [Color.red.opacity(0.8), Color.red.opacity(0.6)], startPoint: .leading, endPoint: .trailing)
+                : LinearGradient(colors: [Color.orange.opacity(0.8), Color.orange.opacity(0.6)], startPoint: .leading, endPoint: .trailing)
+        }
+    }
+    
+    // MARK: - Recording Actions
+    
     private func toggleRecording() {
+        if recordingMode == .transcript {
+            toggleSpeechRecording()
+        } else {
+            toggleAudioRecording()
+        }
+    }
+    
+    private func toggleSpeechRecording() {
         if speechService.isRecording {
-            // 保存最终 transcript，防止 recognitionTask.cancel() 丢失最后一个 partial result
-            let finalTranscript = speechService.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+            // 关键修复：先读取最终 transcript，然后立即清除回调，再 stopRecording
+            // 防止 stopRecording 中 cancel 触发的后续回调覆盖 task.recordingText
+            let finalTranscript = speechService.transcript
+            speechService.onTranscriptUpdate = nil
+            speechService.onError = nil
             speechService.stopRecording()
             
-            // 安全兜底：确保最终文字已正确追加到 recordingText
-            if !finalTranscript.isEmpty {
-                let currentText = task.recordingText.trimmingCharacters(in: .whitespacesAndNewlines)
-                let baseText = recordingBaseText.trimmingCharacters(in: .whitespacesAndNewlines)
-                
-                if baseText.isEmpty {
-                    if currentText != finalTranscript {
-                        task.recordingText = finalTranscript
-                    }
-                } else {
-                    let expectedText = baseText + "\n" + finalTranscript
-                    if currentText != expectedText && !currentText.hasSuffix(finalTranscript) {
-                        task.recordingText = currentText + "\n" + finalTranscript
-                    }
+            // 简化保存逻辑：直接基于 baseText 和 finalTranscript 拼接
+            let trimmed = finalTranscript.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty {
+                let base = recordingBaseText.trimmingCharacters(in: .whitespacesAndNewlines)
+                if base.isEmpty {
+                    task.recordingText = trimmed
+                } else if !task.recordingText.hasSuffix(trimmed) {
+                    task.recordingText = base + "\n" + trimmed
                 }
             }
             
@@ -1276,11 +1399,11 @@ struct RecordingView: View {
                 }
             }
         } else {
-            startRecording()
+            startSpeechRecording()
         }
     }
     
-    private func startRecording() {
+    private func startSpeechRecording() {
         speechService.checkAuthorizationStatus()
         
         switch speechService.authorizationStatus {
@@ -1331,6 +1454,34 @@ struct RecordingView: View {
         }
     }
     
+    private func toggleAudioRecording() {
+        if audioService.isRecording {
+            // 停止录音并保存音频数据
+            if let audioData = audioService.stopRecording(), !audioData.isEmpty {
+                task.recordingAudioData = audioData
+                
+                withAnimation {
+                    showAudioSaved = true
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                    withAnimation {
+                        showAudioSaved = false
+                    }
+                }
+            }
+        } else {
+            startAudioRecording()
+        }
+    }
+    
+    private func startAudioRecording() {
+        do {
+            try audioService.startRecording()
+        } catch {
+            print("Failed to start audio recording: \(error.localizedDescription)")
+        }
+    }
+    
     private func capturePhoto() {
         photoService.checkCameraPermission()
         
@@ -1361,6 +1512,53 @@ struct RecordingView: View {
             
         @unknown default:
             showCameraPermissionAlert = true
+        }
+    }
+}
+
+// MARK: - Audio Player View
+struct AudioPlayerView: View {
+    let audioData: Data
+    let audioService: AudioRecordingService
+    
+    var body: some View {
+        HStack(spacing: 12) {
+            // 播放/暂停按钮
+            Button(action: togglePlayback) {
+                Image(systemName: audioService.isPlaying ? "pause.circle.fill" : "play.circle.fill")
+                    .font(.system(size: 32))
+                    .foregroundColor(.purple)
+            }
+            
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Recorded Audio")
+                    .font(.subheadline)
+                    .fontWeight(.medium)
+                
+                if audioService.isPlaying {
+                    Text("\(AudioRecordingService.formatDuration(audioService.currentPlaybackTime)) / \(AudioRecordingService.formatDuration(audioService.recordedDuration))")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        .monospacedDigit()
+                } else {
+                    Text("Tap to play")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+            }
+            
+            Spacer()
+        }
+        .padding(12)
+        .background(Color.purple.opacity(0.08))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+    
+    private func togglePlayback() {
+        if audioService.isPlaying {
+            audioService.stopPlayback()
+        } else {
+            audioService.playRecordedAudio(data: audioData)
         }
     }
 }
