@@ -52,6 +52,15 @@ struct WeatherFilterEngine {
             WeightRule(condition: { $0.weatherCondition == LQWeatherCondition.sunny }, multiplier: 1.3, targetScene: .outdoor, isSocialOnly: false),
             WeightRule(condition: { $0.weatherCondition == LQWeatherCondition.storm }, multiplier: 0.1, targetScene: .outdoor, isSocialOnly: false),
             
+            // 新增：雪天 - 户外任务权重降低
+            WeightRule(condition: { $0.weatherCondition == LQWeatherCondition.snow }, multiplier: 0.5, targetScene: .outdoor, isSocialOnly: false),
+            
+            // 新增：雾天 - 户外任务权重降低（能见度差）
+            WeightRule(condition: { $0.weatherCondition == LQWeatherCondition.fog }, multiplier: 0.6, targetScene: .outdoor, isSocialOnly: false),
+            
+            // 新增：大风天 - 户外任务权重降低
+            WeightRule(condition: { $0.weatherCondition == LQWeatherCondition.windy }, multiplier: 0.7, targetScene: .outdoor, isSocialOnly: false),
+            
             // 时间规则 - 户外 (夜间)
             WeightRule(condition: { !$0.isDaylight }, multiplier: 0.7, targetScene: .outdoor, isSocialOnly: false),
             
@@ -180,6 +189,48 @@ extension WeatherFilterEngine {
         let w3 = engine.calculateWeights(for: [socialTask], context: mallContext)
         assert(abs(w3[0].weight - 1.2) < 0.01, "Mall should boost social task (Expected 1.2, got \(w3[0].weight))")
         print("✅ Case 3 Passed")
+        
+        // Case 4: Snow Weather - Outdoor task should be penalized
+        let snowContext = EnvironmentContext(
+            city: "Test",
+            semanticLocationType: .park,
+            weatherCondition: .snow,
+            temperature: -5,
+            isDaylight: true,
+            environmentTags: []
+        )
+        
+        let w4 = engine.calculateWeights(for: [outdoorTask], context: snowContext)
+        assert(abs(w4[0].weight - 0.5) < 0.01, "Snow should reduce outdoor task weight (Expected 0.5, got \(w4[0].weight))")
+        print("✅ Case 4 Passed")
+        
+        // Case 5: Fog Weather - Outdoor task should be penalized
+        let fogContext = EnvironmentContext(
+            city: "Test",
+            semanticLocationType: .park,
+            weatherCondition: .fog,
+            temperature: 15,
+            isDaylight: true,
+            environmentTags: []
+        )
+        
+        let w5 = engine.calculateWeights(for: [outdoorTask], context: fogContext)
+        assert(abs(w5[0].weight - 0.6) < 0.01, "Fog should reduce outdoor task weight (Expected 0.6, got \(w5[0].weight))")
+        print("✅ Case 5 Passed")
+        
+        // Case 6: Windy Weather - Outdoor task should be penalized
+        let windyContext = EnvironmentContext(
+            city: "Test",
+            semanticLocationType: .park,
+            weatherCondition: .windy,
+            temperature: 20,
+            isDaylight: true,
+            environmentTags: []
+        )
+        
+        let w6 = engine.calculateWeights(for: [outdoorTask], context: windyContext)
+        assert(abs(w6[0].weight - 0.7) < 0.01, "Windy should reduce outdoor task weight (Expected 0.7, got \(w6[0].weight))")
+        print("✅ Case 6 Passed")
         
         print("--- WeatherFilterEngine Tests Finished ---")
     }
