@@ -1,0 +1,24 @@
+{
+  "source": "/Users/jackie/code/ios_app/lifequest/lifequest/lifequest/Views/Debug/EnvironmentDebugView.swift",
+  "tables": {
+    "Localizable": [
+      {
+        "comment": "",
+        "key": "ENV_MONITOR",
+        "location": {
+          "startingColumn": 18,
+          "startingLine": 51
+        }
+      },
+      {
+        "comment": "",
+        "key": "ACTIVE TAGS",
+        "location": {
+          "startingColumn": 22,
+          "startingLine": 111
+        }
+      }
+    ]
+  },
+  "version": 1
+}

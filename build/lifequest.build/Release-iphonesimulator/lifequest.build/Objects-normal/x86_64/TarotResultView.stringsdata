@@ -1,0 +1,32 @@
+{
+  "source": "/Users/jackie/code/ios_app/lifequest/lifequest/lifequest/Views/Tarot/TarotResultView.swift",
+  "tables": {
+    "Localizable": [
+      {
+        "comment": "",
+        "key": "Daily Limit Reached",
+        "location": {
+          "startingColumn": 26,
+          "startingLine": 222
+        }
+      },
+      {
+        "comment": "",
+        "key": "Accept Destiny",
+        "location": {
+          "startingColumn": 26,
+          "startingLine": 198
+        }
+      },
+      {
+        "comment": "",
+        "key": "Reject & Redraw",
+        "location": {
+          "startingColumn": 30,
+          "startingLine": 211
+        }
+      }
+    ]
+  },
+  "version": 1
+}

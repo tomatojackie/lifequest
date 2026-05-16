@@ -1,0 +1,40 @@
+{
+  "source": "/Users/jackie/code/ios_app/lifequest/lifequest/lifequest/Views/Personality/PersonalitySelectionView.swift",
+  "tables": {
+    "Localizable": [
+      {
+        "comment": "",
+        "key": "出错了",
+        "location": {
+          "startingColumn": 16,
+          "startingLine": 68
+        }
+      },
+      {
+        "comment": "",
+        "key": "CHOOSE YOUR PATH",
+        "location": {
+          "startingColumn": 26,
+          "startingLine": 24
+        }
+      },
+      {
+        "comment": "",
+        "key": "决定你的灵魂底色",
+        "location": {
+          "startingColumn": 26,
+          "startingLine": 29
+        }
+      },
+      {
+        "comment": "",
+        "key": "确定",
+        "location": {
+          "startingColumn": 20,
+          "startingLine": 69
+        }
+      }
+    ]
+  },
+  "version": 1
+}

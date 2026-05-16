@@ -169,13 +169,16 @@ struct EnvironmentDebugView: View {
         }
     }
     
-    private func weatherIcon(for condition: WeatherCondition) -> String {
+    private func weatherIcon(for condition: LQWeatherCondition) -> String {
         switch condition {
         case .sunny: return "sun.max.fill"
         case .cloudy: return "cloud.fill"
         case .rainy: return "cloud.rain.fill"
         case .heavyRain: return "cloud.heavyrain.fill"
         case .storm: return "cloud.bolt.rain.fill"
+        case .snow: return "snow"
+        case .fog: return "cloud.fog.fill"
+        case .windy: return "wind"
         case .unknown: return "questionmark.circle"
         }
     }

@@ -1,0 +1,16 @@
+{
+  "source": "/Users/jackie/code/ios_app/lifequest/lifequest/lifequest/Views/Profile/Components/StatsOverviewSection.swift",
+  "tables": {
+    "Localizable": [
+      {
+        "comment": "",
+        "key": "冒险概览",
+        "location": {
+          "startingColumn": 18,
+          "startingLine": 15
+        }
+      }
+    ]
+  },
+  "version": 1
+}

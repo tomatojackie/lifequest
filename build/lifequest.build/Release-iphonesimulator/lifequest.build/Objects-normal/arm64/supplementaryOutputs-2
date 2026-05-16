@@ -1,0 +1,12 @@
+{
+  "/Users/jackie/code/ios_app/lifequest/lifequest/lifequest/Extensions/AppTheme.swift" : {
+    "abi-baseline-json" : "/Users/jackie/code/ios_app/lifequest/lifequest/build/lifequest.build/Release-iphonesimulator/lifequest.build/Objects-normal/arm64/lifequest.abi.json",
+    "const-values" : "/Users/jackie/code/ios_app/lifequest/lifequest/build/lifequest.build/Release-iphonesimulator/lifequest.build/Objects-normal/arm64/lifequest-primary.swiftconstvalues",
+    "dependencies" : "/Users/jackie/code/ios_app/lifequest/lifequest/build/lifequest.build/Release-iphonesimulator/lifequest.build/Objects-normal/arm64/lifequest-primary.d",
+    "diagnostics" : "/Users/jackie/code/ios_app/lifequest/lifequest/build/lifequest.build/Release-iphonesimulator/lifequest.build/Objects-normal/arm64/lifequest-primary.dia",
+    "objc-header" : "/Users/jackie/code/ios_app/lifequest/lifequest/build/lifequest.build/Release-iphonesimulator/lifequest.build/Objects-normal/arm64/lifequest-Swift.h",
+    "swiftdoc" : "/Users/jackie/code/ios_app/lifequest/lifequest/build/lifequest.build/Release-iphonesimulator/lifequest.build/Objects-normal/arm64/lifequest.swiftdoc",
+    "swiftmodule" : "/Users/jackie/code/ios_app/lifequest/lifequest/build/lifequest.build/Release-iphonesimulator/lifequest.build/Objects-normal/arm64/lifequest.swiftmodule",
+    "swiftsourceinfo" : "/Users/jackie/code/ios_app/lifequest/lifequest/build/lifequest.build/Release-iphonesimulator/lifequest.build/Objects-normal/arm64/lifequest.swiftsourceinfo"
+  }
+}

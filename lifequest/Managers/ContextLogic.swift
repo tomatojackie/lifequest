@@ -8,7 +8,7 @@ struct ContextSnapshot: Sendable {
     let date: Date
     let coordinate: CLLocationCoordinate2D?
     let temperature: Measurement<UnitTemperature>?
-    let weatherCondition: WeatherCondition?
+    let weatherCondition: LQWeatherCondition?
     let isRaining: Bool
     let isNight: Bool
     let locationType: LocationType
@@ -25,7 +25,7 @@ struct ContextSnapshot: Sendable {
         date: Date = Date(),
         coordinate: CLLocationCoordinate2D? = nil,
         temperature: Measurement<UnitTemperature>? = nil,
-        weatherCondition: WeatherCondition? = nil,
+        weatherCondition: LQWeatherCondition? = nil,
         isRaining: Bool = false,
         isNight: Bool = false,
         locationType: LocationType = .unknown

@@ -9,7 +9,7 @@ import CoreLocation
 struct EnvironmentContext: Equatable {
     var city: String
     var semanticLocationType: LocationSemanticType
-    var weatherCondition: WeatherCondition
+    var weatherCondition: LQWeatherCondition
     var temperature: Double
     var isDaylight: Bool
     var environmentTags: [String]
@@ -151,6 +151,7 @@ final class ContextMonitor {
             cloudCover: 0.1,
             precipitationIntensity: 0.0,
             isPrecipitating: false,
+            windSpeed: 0.0,
             description: "Default Sunny"
         )
         

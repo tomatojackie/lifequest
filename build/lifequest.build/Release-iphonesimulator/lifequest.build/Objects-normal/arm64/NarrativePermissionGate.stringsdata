@@ -1,0 +1,48 @@
+{
+  "source": "/Users/jackie/code/ios_app/lifequest/lifequest/lifequest/Views/Narrative/NarrativePermissionGate.swift",
+  "tables": {
+    "Localizable": [
+      {
+        "comment": "",
+        "key": "你可以开始生成命运传记。",
+        "location": {
+          "startingColumn": 118,
+          "startingLine": 14
+        }
+      },
+      {
+        "comment": "",
+        "key": "本地智能已就绪",
+        "location": {
+          "startingColumn": 40,
+          "startingLine": 14
+        }
+      },
+      {
+        "comment": "",
+        "key": "需要开启本地智能",
+        "location": {
+          "startingColumn": 27,
+          "startingLine": 17
+        }
+      },
+      {
+        "comment": "",
+        "key": "为了保护隐私，LIFE QUEST 仅使用设备端算力生成故事。请在设置中开启 Apple Intelligence 并确保设备支持。",
+        "location": {
+          "startingColumn": 26,
+          "startingLine": 19
+        }
+      },
+      {
+        "comment": "",
+        "key": "去设置",
+        "location": {
+          "startingColumn": 28,
+          "startingLine": 21
+        }
+      }
+    ]
+  },
+  "version": 1
+}

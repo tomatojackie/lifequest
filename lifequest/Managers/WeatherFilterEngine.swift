@@ -47,10 +47,10 @@ struct WeatherFilterEngine {
     init() {
         self.rules = [
             // 天气规则 - 户外
-            WeightRule(condition: { $0.weatherCondition == .heavyRain }, multiplier: 0.3, targetScene: .outdoor, isSocialOnly: false),
-            WeightRule(condition: { $0.weatherCondition == .rainy }, multiplier: 0.6, targetScene: .outdoor, isSocialOnly: false),
-            WeightRule(condition: { $0.weatherCondition == .sunny }, multiplier: 1.3, targetScene: .outdoor, isSocialOnly: false),
-            WeightRule(condition: { $0.weatherCondition == .storm }, multiplier: 0.1, targetScene: .outdoor, isSocialOnly: false),
+            WeightRule(condition: { $0.weatherCondition == LQWeatherCondition.heavyRain }, multiplier: 0.3, targetScene: .outdoor, isSocialOnly: false),
+            WeightRule(condition: { $0.weatherCondition == LQWeatherCondition.rainy }, multiplier: 0.6, targetScene: .outdoor, isSocialOnly: false),
+            WeightRule(condition: { $0.weatherCondition == LQWeatherCondition.sunny }, multiplier: 1.3, targetScene: .outdoor, isSocialOnly: false),
+            WeightRule(condition: { $0.weatherCondition == LQWeatherCondition.storm }, multiplier: 0.1, targetScene: .outdoor, isSocialOnly: false),
             
             // 时间规则 - 户外 (夜间)
             WeightRule(condition: { !$0.isDaylight }, multiplier: 0.7, targetScene: .outdoor, isSocialOnly: false),

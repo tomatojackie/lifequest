@@ -1,0 +1,56 @@
+{
+  "source": "/Users/jackie/code/ios_app/lifequest/lifequest/lifequest/Views/Main/iOS26TaskListView.swift",
+  "tables": {
+    "Localizable": [
+      {
+        "comment": "",
+        "key": "No Active Tasks",
+        "location": {
+          "startingColumn": 52,
+          "startingLine": 34
+        }
+      },
+      {
+        "comment": "",
+        "key": "Complete",
+        "location": {
+          "startingColumn": 55,
+          "startingLine": 48
+        }
+      },
+      {
+        "comment": "",
+        "key": "Edit",
+        "location": {
+          "startingColumn": 55,
+          "startingLine": 53
+        }
+      },
+      {
+        "comment": "",
+        "key": "Today's Quest",
+        "location": {
+          "startingColumn": 22,
+          "startingLine": 143
+        }
+      },
+      {
+        "comment": "",
+        "key": "%lld%%",
+        "location": {
+          "startingColumn": 34,
+          "startingLine": 222
+        }
+      },
+      {
+        "comment": "",
+        "key": "%lld/%lld Steps",
+        "location": {
+          "startingColumn": 30,
+          "startingLine": 243
+        }
+      }
+    ]
+  },
+  "version": 1
+}

@@ -1,0 +1,24 @@
+{
+  "source": "/Users/jackie/code/ios_app/lifequest/lifequest/lifequest/Views/Profile/LegacyProfileView.swift",
+  "tables": {
+    "Localizable": [
+      {
+        "comment": "",
+        "key": "冒险档案",
+        "location": {
+          "startingColumn": 30,
+          "startingLine": 57
+        }
+      },
+      {
+        "comment": "",
+        "key": "档案未建立",
+        "location": {
+          "startingColumn": 44,
+          "startingLine": 39
+        }
+      }
+    ]
+  },
+  "version": 1
+}

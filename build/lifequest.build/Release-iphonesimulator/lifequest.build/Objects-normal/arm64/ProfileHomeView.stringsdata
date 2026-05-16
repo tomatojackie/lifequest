@@ -1,0 +1,104 @@
+{
+  "source": "/Users/jackie/code/ios_app/lifequest/lifequest/lifequest/Views/Main/ProfileHomeView.swift",
+  "tables": {
+    "Localizable": [
+      {
+        "comment": "",
+        "key": "Loading Profile...",
+        "location": {
+          "startingColumn": 44,
+          "startingLine": 139
+        }
+      },
+      {
+        "comment": "",
+        "key": "Tag Selection Placeholder",
+        "location": {
+          "startingColumn": 18,
+          "startingLine": 160
+        }
+      },
+      {
+        "comment": "",
+        "key": "%@ %@",
+        "location": {
+          "startingColumn": 46,
+          "startingLine": 231
+        }
+      },
+      {
+        "comment": "",
+        "key": "暂无高光时刻",
+        "location": {
+          "startingColumn": 22,
+          "startingLine": 444
+        }
+      },
+      {
+        "comment": "",
+        "key": "Highlights",
+        "location": {
+          "startingColumn": 26,
+          "startingLine": 435
+        }
+      },
+      {
+        "comment": "",
+        "key": "Update Status",
+        "location": {
+          "startingColumn": 30,
+          "startingLine": 637
+        }
+      },
+      {
+        "comment": "",
+        "key": "Current Location",
+        "location": {
+          "startingColumn": 38,
+          "startingLine": 621
+        }
+      },
+      {
+        "comment": "",
+        "key": "Time Period",
+        "location": {
+          "startingColumn": 38,
+          "startingLine": 628
+        }
+      },
+      {
+        "comment": "",
+        "key": "City",
+        "location": {
+          "startingColumn": 31,
+          "startingLine": 622
+        }
+      },
+      {
+        "comment": "",
+        "key": "Select Period",
+        "location": {
+          "startingColumn": 28,
+          "startingLine": 629
+        }
+      },
+      {
+        "comment": "",
+        "key": "Auto",
+        "location": {
+          "startingColumn": 30,
+          "startingLine": 630
+        }
+      },
+      {
+        "comment": "",
+        "key": "Done",
+        "location": {
+          "startingColumn": 28,
+          "startingLine": 641
+        }
+      }
+    ]
+  },
+  "version": 1
+}

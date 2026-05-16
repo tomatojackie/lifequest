@@ -1,0 +1,40 @@
+{
+  "source": "/Users/jackie/code/ios_app/lifequest/lifequest/lifequest/Views/Quest/QuestListView.swift",
+  "tables": {
+    "Localizable": [
+      {
+        "comment": "",
+        "key": "每日探索",
+        "location": {
+          "startingColumn": 30,
+          "startingLine": 49
+        }
+      },
+      {
+        "comment": "",
+        "key": "今日探索",
+        "location": {
+          "startingColumn": 35,
+          "startingLine": 33
+        }
+      },
+      {
+        "comment": "",
+        "key": "下拉刷新，根据当前环境生成适合你的任务。",
+        "location": {
+          "startingColumn": 34,
+          "startingLine": 35
+        }
+      },
+      {
+        "comment": "",
+        "key": "%lld XP",
+        "location": {
+          "startingColumn": 27,
+          "startingLine": 160
+        }
+      }
+    ]
+  },
+  "version": 1
+}

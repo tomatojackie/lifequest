@@ -1,0 +1,24 @@
+{
+  "source": "/Users/jackie/code/ios_app/lifequest/lifequest/lifequest/Views/Profile/Components/TitleHistoryTimeline.swift",
+  "tables": {
+    "Localizable": [
+      {
+        "comment": "",
+        "key": "称号履历",
+        "location": {
+          "startingColumn": 18,
+          "startingLine": 15
+        }
+      },
+      {
+        "comment": "",
+        "key": "暂无称号记录",
+        "location": {
+          "startingColumn": 40,
+          "startingLine": 22
+        }
+      }
+    ]
+  },
+  "version": 1
+}

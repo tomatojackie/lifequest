@@ -15,6 +15,7 @@ struct TarotTask: Identifiable, Hashable, TaskWeightable {
     let id: UUID
     let title: String
     let description: String
+    let category: QuestCategory  // 任务分类
     let xp: Int
     let difficulty: Int
     let sceneType: TaskSceneType
@@ -25,9 +26,7 @@ struct TarotTask: Identifiable, Hashable, TaskWeightable {
     
     // TaskWeightable requirement
     var isSocial: Bool {
-        // 根据场景或描述推断，或者未来显式添加字段
-        // 这里假设 neutral 场景具有社交属性，或者描述包含 "Social"
-        return sceneType == .neutral || title.contains("Social")
+        category == .social
     }
     
     /// 难度标签
@@ -48,6 +47,7 @@ struct TarotTask: Identifiable, Hashable, TaskWeightable {
         id: UUID = UUID(),
         title: String,
         description: String,
+        category: QuestCategory,
         xp: Int,
         difficulty: Int,
         sceneType: TaskSceneType,
@@ -59,6 +59,7 @@ struct TarotTask: Identifiable, Hashable, TaskWeightable {
         self.id = id
         self.title = title
         self.description = description
+        self.category = category
         self.xp = xp
         self.difficulty = difficulty
         self.sceneType = sceneType
@@ -74,6 +75,7 @@ struct TarotTask: Identifiable, Hashable, TaskWeightable {
         TarotTask(
             title: "Morning Run",
             description: "Run 5km in the morning sun to boost your vitality.",
+            category: .outdoor,
             xp: 100,
             difficulty: 2,
             sceneType: .outdoor,
@@ -85,6 +87,7 @@ struct TarotTask: Identifiable, Hashable, TaskWeightable {
         TarotTask(
             title: "Deep Reading",
             description: "Read a technical book for 1 hour in silence.",
+            category: .culture,
             xp: 50,
             difficulty: 1,
             sceneType: .indoor,
@@ -96,6 +99,7 @@ struct TarotTask: Identifiable, Hashable, TaskWeightable {
         TarotTask(
             title: "Social Gathering",
             description: "Meet friends at a local cafe.",
+            category: .social,
             xp: 80,
             difficulty: 2,
             sceneType: .neutral,
@@ -107,6 +111,7 @@ struct TarotTask: Identifiable, Hashable, TaskWeightable {
         TarotTask(
             title: "Music Immersion",
             description: "Listen to a full album without interruptions.",
+            category: .culture,
             xp: 60,
             difficulty: 1,
             sceneType: .indoor,

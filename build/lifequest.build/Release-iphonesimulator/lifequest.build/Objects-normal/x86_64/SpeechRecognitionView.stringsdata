@@ -1,0 +1,56 @@
+{
+  "source": "/Users/jackie/code/ios_app/lifequest/lifequest/lifequest/Views/Components/SpeechRecognitionView.swift",
+  "tables": {
+    "Localizable": [
+      {
+        "comment": "",
+        "key": "需要语音识别权限",
+        "location": {
+          "startingColumn": 16,
+          "startingLine": 74
+        }
+      },
+      {
+        "comment": "",
+        "key": "正在聆听...",
+        "location": {
+          "startingColumn": 22,
+          "startingLine": 40
+        }
+      },
+      {
+        "comment": "",
+        "key": "识别结果：",
+        "location": {
+          "startingColumn": 26,
+          "startingLine": 49
+        }
+      },
+      {
+        "comment": "",
+        "key": "去设置",
+        "location": {
+          "startingColumn": 20,
+          "startingLine": 75
+        }
+      },
+      {
+        "comment": "",
+        "key": "取消",
+        "location": {
+          "startingColumn": 20,
+          "startingLine": 80
+        }
+      },
+      {
+        "comment": "",
+        "key": "请在设置中开启语音识别权限，以便将语音转为文字",
+        "location": {
+          "startingColumn": 18,
+          "startingLine": 82
+        }
+      }
+    ]
+  },
+  "version": 1
+}

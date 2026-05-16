@@ -1,0 +1,24 @@
+{
+  "source": "/Users/jackie/code/ios_app/lifequest/lifequest/lifequest/Views/Profile/Components/MilestoneTimeline.swift",
+  "tables": {
+    "Localizable": [
+      {
+        "comment": "",
+        "key": "里程碑",
+        "location": {
+          "startingColumn": 18,
+          "startingLine": 13
+        }
+      },
+      {
+        "comment": "",
+        "key": "暂无里程碑",
+        "location": {
+          "startingColumn": 40,
+          "startingLine": 20
+        }
+      }
+    ]
+  },
+  "version": 1
+}

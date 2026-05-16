@@ -6,12 +6,15 @@ import SwiftUI
 
 /// 天气状况枚举
 /// 描述 LIFE QUEST 环境感知系统中的简化天气状态
-enum WeatherCondition: String, Codable {
+enum LQWeatherCondition: String, Codable {
     case sunny
     case cloudy
     case rainy
     case heavyRain
     case storm
+    case snow
+    case fog
+    case windy
     case unknown
 }
 
@@ -21,7 +24,7 @@ struct WeatherSnapshot: Equatable {
     /// 温度 (摄氏度)
     let temperature: Double
     /// 天气状况
-    let condition: WeatherCondition
+    let condition: LQWeatherCondition
     /// 是否为白天
     let isDaylight: Bool
     /// 云量 (0.0 - 1.0)
@@ -30,6 +33,8 @@ struct WeatherSnapshot: Equatable {
     let precipitationIntensity: Double
     /// 是否正在降水
     let isPrecipitating: Bool
+    /// 风速 (km/h)
+    let windSpeed: Double
     /// 原始描述
     let description: String
 }
@@ -89,11 +94,15 @@ final class WeatherManager {
         // 1 m/s = 3600 m/h = 3,600,000 mm/h
         let precipitationIntensity = current.precipitationIntensity.converted(to: .metersPerSecond).value * 1000 * 3600
         
+        // 提取风速 (km/h)
+        let windSpeed = current.wind.speed.converted(to: .kilometersPerHour).value
+        
         // 确定天气状况
         let condition = determineWeatherCondition(
             originalCondition: current.condition,
             precipitationIntensity: precipitationIntensity,
-            cloudCover: cloudCover
+            cloudCover: cloudCover,
+            windSpeed: windSpeed
         )
         
         // 判断是否正在降水
@@ -108,15 +117,18 @@ final class WeatherManager {
             cloudCover: cloudCover,
             precipitationIntensity: precipitationIntensity,
             isPrecipitating: isPrecipitating,
+            windSpeed: windSpeed,
             description: current.condition.description
         )
     }
     
-    /// 判断是否为降水类天气
+    /// 判断是否为降水类天气（排除雪，雪单独处理）
     private func isPrecipitationCondition(_ condition: WeatherKit.WeatherCondition) -> Bool {
         switch condition {
-        case .drizzle, .rain, .heavyRain, .freezingDrizzle, .freezingRain, .hail, .sleet, .snow, .sunShowers, .thunderstorms, .isolatedThunderstorms, .scatteredThunderstorms, .strongStorms, .blowingSnow, .wintryMix:
+        case .drizzle, .rain, .heavyRain, .freezingDrizzle, .freezingRain, .hail, .sleet, .sunShowers, .thunderstorms, .isolatedThunderstorms, .scatteredThunderstorms, .strongStorms, .blowingSnow, .wintryMix:
             return true
+        case .snow:
+            return false // 雪单独处理
         default:
             return false
         }
@@ -126,37 +138,61 @@ final class WeatherManager {
     private func determineWeatherCondition(
         originalCondition: WeatherKit.WeatherCondition,
         precipitationIntensity: Double,
-        cloudCover: Double
-    ) -> WeatherCondition {
+        cloudCover: Double,
+        windSpeed: Double
+    ) -> LQWeatherCondition {
+        
+        // 使用字符串比较以避免类型歧义
+        let conditionString = originalCondition.description.lowercased()
         
         // 1. 优先判断风暴
-        // 如果原始状态包含雷暴，或者是强风暴
-        switch originalCondition {
-        case .thunderstorms, .strongStorms, .isolatedThunderstorms, .scatteredThunderstorms, .hurricane, .tropicalStorm:
+        if conditionString.contains("thunderstorm") ||
+           conditionString.contains("storm") ||
+           conditionString.contains("hurricane") ||
+           conditionString.contains("tropical") {
             return .storm
-        default:
-            break
         }
         
-        // 2. 判断暴雨 / 强降水
+        // 2. 判断雪
+        if conditionString.contains("snow") ||
+           conditionString.contains("blizzard") ||
+           conditionString.contains("flurries") {
+            return .snow
+        }
+        
+        // 3. 判断雾
+        if conditionString.contains("fog") ||
+           conditionString.contains("smoke") {
+            return .fog
+        }
+        
+        // 4. 判断大风 (风速 > 30 km/h 视为大风)
+        if windSpeed > 30 {
+            return .windy
+        }
+        
+        // 5. 判断暴雨 / 强降水
         // 阈值设定：例如 > 7.6 mm/h 为大雨 (参考气象标准，这里简化设定)
         // 或者原始状态明确为 heavyRain
-        if originalCondition == .heavyRain || precipitationIntensity > 7.6 {
+        if conditionString.contains("heavy") && conditionString.contains("rain") {
+            return .heavyRain
+        }
+        if precipitationIntensity > 7.6 {
             return .heavyRain
         }
         
-        // 3. 判断普通降雨
+        // 6. 判断普通降雨
         if isPrecipitationCondition(originalCondition) || precipitationIntensity > 0 {
             return .rainy
         }
         
-        // 4. 判断多云
+        // 7. 判断多云
         // 云量 > 0.6 视为 cloudy
-        if cloudCover > 0.6 || originalCondition == .cloudy || originalCondition == .mostlyCloudy {
+        if cloudCover > 0.6 || conditionString.contains("cloudy") {
             return .cloudy
         }
         
-        // 5. 默认为晴朗 (sunny)
+        // 8. 默认为晴朗 (sunny)
         // 包括 clear, mostlyClear, partlyCloudy 等
         return .sunny
     }

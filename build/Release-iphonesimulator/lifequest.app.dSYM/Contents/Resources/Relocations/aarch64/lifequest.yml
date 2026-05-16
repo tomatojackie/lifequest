@@ -1,0 +1,5 @@
+---
+triple:          'arm64-apple-darwin'
+binary-path:     '/Users/jackie/code/ios_app/lifequest/lifequest/build/Release-iphonesimulator/lifequest.app/lifequest'
+relocations:     []
+...

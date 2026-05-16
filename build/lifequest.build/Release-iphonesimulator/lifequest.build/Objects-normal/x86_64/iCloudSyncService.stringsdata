@@ -1,0 +1,24 @@
+{
+  "source": "/Users/jackie/code/ios_app/lifequest/lifequest/lifequest/Managers/Services/iCloudSyncService.swift",
+  "tables": {
+    "Localizable": [
+      {
+        "comment": "",
+        "key": "同步中...",
+        "location": {
+          "startingColumn": 26,
+          "startingLine": 136
+        }
+      },
+      {
+        "comment": "",
+        "key": "最后同步: %@",
+        "location": {
+          "startingColumn": 26,
+          "startingLine": 152
+        }
+      }
+    ]
+  },
+  "version": 1
+}

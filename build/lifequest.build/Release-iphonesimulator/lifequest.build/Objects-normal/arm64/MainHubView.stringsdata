@@ -1,0 +1,32 @@
+{
+  "source": "/Users/jackie/code/ios_app/lifequest/lifequest/lifequest/Views/Main/MainHubView.swift",
+  "tables": {
+    "Localizable": [
+      {
+        "comment": "",
+        "key": "LIFE QUEST",
+        "location": {
+          "startingColumn": 26,
+          "startingLine": 35
+        }
+      },
+      {
+        "comment": "",
+        "key": "探索人生",
+        "location": {
+          "startingColumn": 26,
+          "startingLine": 46
+        }
+      },
+      {
+        "comment": "",
+        "key": "Ready for your adventure?",
+        "location": {
+          "startingColumn": 26,
+          "startingLine": 57
+        }
+      }
+    ]
+  },
+  "version": 1
+}

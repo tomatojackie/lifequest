@@ -1,0 +1,376 @@
+{
+  "source": "/Users/jackie/code/ios_app/lifequest/lifequest/lifequest/Views/Main/iOS26TaskDetailView.swift",
+  "tables": {
+    "Localizable": [
+      {
+        "comment": "",
+        "key": "Remaining",
+        "location": {
+          "startingColumn": 40,
+          "startingLine": 833
+        }
+      },
+      {
+        "comment": "",
+        "key": "Elapsed",
+        "location": {
+          "startingColumn": 54,
+          "startingLine": 833
+        }
+      },
+      {
+        "comment": "",
+        "key": "Duration",
+        "location": {
+          "startingColumn": 44,
+          "startingLine": 857
+        }
+      },
+      {
+        "comment": "",
+        "key": "Goal",
+        "location": {
+          "startingColumn": 57,
+          "startingLine": 857
+        }
+      },
+      {
+        "comment": "",
+        "key": "Sunny",
+        "location": {
+          "startingColumn": 26,
+          "startingLine": 909
+        }
+      },
+      {
+        "comment": "",
+        "key": "24°C",
+        "location": {
+          "startingColumn": 26,
+          "startingLine": 912
+        }
+      },
+      {
+        "comment": "",
+        "key": "Not Started",
+        "location": {
+          "startingColumn": 26,
+          "startingLine": 923
+        }
+      },
+      {
+        "comment": "",
+        "key": "-",
+        "location": {
+          "startingColumn": 34,
+          "startingLine": 934
+        }
+      },
+      {
+        "comment": "",
+        "key": "No specific suggestions for this task.",
+        "location": {
+          "startingColumn": 22,
+          "startingLine": 966
+        }
+      },
+      {
+        "comment": "",
+        "key": "Suggestions",
+        "location": {
+          "startingColumn": 22,
+          "startingLine": 960
+        }
+      },
+      {
+        "comment": "",
+        "key": "%lld",
+        "location": {
+          "startingColumn": 34,
+          "startingLine": 977
+        }
+      },
+      {
+        "comment": "",
+        "key": "需要相机权限",
+        "location": {
+          "startingColumn": 16,
+          "startingLine": 1276
+        }
+      },
+      {
+        "comment": "",
+        "key": "需要语音识别权限",
+        "location": {
+          "startingColumn": 16,
+          "startingLine": 1286
+        }
+      },
+      {
+        "comment": "",
+        "key": "How did it go?",
+        "location": {
+          "startingColumn": 18,
+          "startingLine": 1074
+        }
+      },
+      {
+        "comment": "",
+        "key": "Write your thoughts...",
+        "location": {
+          "startingColumn": 23,
+          "startingLine": 1079
+        }
+      },
+      {
+        "comment": "",
+        "key": "录音模式",
+        "location": {
+          "startingColumn": 20,
+          "startingLine": 1163
+        }
+      },
+      {
+        "comment": "",
+        "key": "Listening...",
+        "location": {
+          "startingColumn": 26,
+          "startingLine": 1093
+        }
+      },
+      {
+        "comment": "",
+        "key": "Recording %@",
+        "location": {
+          "startingColumn": 26,
+          "startingLine": 1115
+        }
+      },
+      {
+        "comment": "",
+        "key": "录音已保存到文字",
+        "location": {
+          "startingColumn": 26,
+          "startingLine": 1136
+        }
+      },
+      {
+        "comment": "",
+        "key": "音频已保存",
+        "location": {
+          "startingColumn": 26,
+          "startingLine": 1152
+        }
+      },
+      {
+        "comment": "",
+        "key": "拍照",
+        "location": {
+          "startingColumn": 30,
+          "startingLine": 1195
+        }
+      },
+      {
+        "comment": "",
+        "key": "相册",
+        "location": {
+          "startingColumn": 30,
+          "startingLine": 1217
+        }
+      },
+      {
+        "comment": "",
+        "key": "Photos (%lld)",
+        "location": {
+          "startingColumn": 26,
+          "startingLine": 1240
+        }
+      },
+      {
+        "comment": "",
+        "key": "去设置",
+        "location": {
+          "startingColumn": 20,
+          "startingLine": 1277
+        }
+      },
+      {
+        "comment": "",
+        "key": "取消",
+        "location": {
+          "startingColumn": 20,
+          "startingLine": 1282
+        }
+      },
+      {
+        "comment": "",
+        "key": "请在设置中开启相机权限，以便拍摄任务照片",
+        "location": {
+          "startingColumn": 18,
+          "startingLine": 1284
+        }
+      },
+      {
+        "comment": "",
+        "key": "去设置",
+        "location": {
+          "startingColumn": 20,
+          "startingLine": 1287
+        }
+      },
+      {
+        "comment": "",
+        "key": "取消",
+        "location": {
+          "startingColumn": 20,
+          "startingLine": 1292
+        }
+      },
+      {
+        "comment": "",
+        "key": "请在设置中开启语音识别权限，以便将语音转为文字",
+        "location": {
+          "startingColumn": 18,
+          "startingLine": 1294
+        }
+      },
+      {
+        "comment": "",
+        "key": "Recorded Audio",
+        "location": {
+          "startingColumn": 22,
+          "startingLine": 1534
+        }
+      },
+      {
+        "comment": "",
+        "key": "%@ / %@",
+        "location": {
+          "startingColumn": 26,
+          "startingLine": 1539
+        }
+      },
+      {
+        "comment": "",
+        "key": "Tap to play",
+        "location": {
+          "startingColumn": 26,
+          "startingLine": 1544
+        }
+      },
+      {
+        "comment": "",
+        "key": "需要相机权限",
+        "location": {
+          "startingColumn": 20,
+          "startingLine": 1616
+        }
+      },
+      {
+        "comment": "",
+        "key": "Document Your Progress",
+        "location": {
+          "startingColumn": 22,
+          "startingLine": 1580
+        }
+      },
+      {
+        "comment": "",
+        "key": "Take Photo",
+        "location": {
+          "startingColumn": 30,
+          "startingLine": 1595
+        }
+      },
+      {
+        "comment": "",
+        "key": "Capture your work in progress",
+        "location": {
+          "startingColumn": 30,
+          "startingLine": 1597
+        }
+      },
+      {
+        "comment": "",
+        "key": "去设置",
+        "location": {
+          "startingColumn": 24,
+          "startingLine": 1617
+        }
+      },
+      {
+        "comment": "",
+        "key": "取消",
+        "location": {
+          "startingColumn": 24,
+          "startingLine": 1622
+        }
+      },
+      {
+        "comment": "",
+        "key": "请在设置中开启相机权限，以便拍摄任务照片",
+        "location": {
+          "startingColumn": 22,
+          "startingLine": 1624
+        }
+      },
+      {
+        "comment": "",
+        "key": "Captured Photos (%lld)",
+        "location": {
+          "startingColumn": 26,
+          "startingLine": 1630
+        }
+      },
+      {
+        "comment": "",
+        "key": "Voice Input",
+        "location": {
+          "startingColumn": 30,
+          "startingLine": 1803
+        }
+      },
+      {
+        "comment": "",
+        "key": "Listening...",
+        "location": {
+          "startingColumn": 36,
+          "startingLine": 1740
+        }
+      },
+      {
+        "comment": "",
+        "key": "Tap to speak",
+        "location": {
+          "startingColumn": 53,
+          "startingLine": 1740
+        }
+      },
+      {
+        "comment": "",
+        "key": "Transcript",
+        "location": {
+          "startingColumn": 30,
+          "startingLine": 1747
+        }
+      },
+      {
+        "comment": "",
+        "key": "Use This Text",
+        "location": {
+          "startingColumn": 34,
+          "startingLine": 1781
+        }
+      },
+      {
+        "comment": "",
+        "key": "Cancel",
+        "location": {
+          "startingColumn": 28,
+          "startingLine": 1807
+        }
+      }
+    ]
+  },
+  "version": 1
+}
