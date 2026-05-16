@@ -98,7 +98,7 @@ struct TarotDrawView: View {
     // MARK: - Idle Deck View (初始牌堆视图)
 
     private func idleDeckView(in size: CGSize) -> some View {
-        let cardWidth = min(160, size.width * 0.38)
+        let cardWidth = min(210, size.width * 0.52)
         let cardHeight = cardWidth / 0.6
 
         return VStack(spacing: 0) {
@@ -290,11 +290,10 @@ struct TarotDrawView: View {
     // MARK: - Dynamic Card Layout
 
     /// 根据容器尺寸和卡片数量，计算合适的卡片宽度、间距和高度
-    private func calculateCardLayout(in size: CGSize, cardCount: Int) -> (cardWidth: CGFloat, spacing: CGFloat, cardHeight: CGFloat) {
-        let horizontalPadding: CGFloat = 32
+    private func calculateCardLayout(in size: CGSize, cardCount: Int) -> (cardWidth: CGFloat, spacing: CGFloat, cardHeight: CGFloat, availableWidth: CGFloat) {
+        let horizontalPadding: CGFloat = 16
         let availableWidth = max(size.width - horizontalPadding * 2, 120)
-        // 减小牌面，让整体更精致，在页面中更分散
-        let cardWidth = min(145, max(115, availableWidth * 0.32))
+        let cardWidth = min(185, max(145, availableWidth * 0.42))
         let cardHeight = cardWidth / 0.6
         let totalCardWidth = cardWidth * CGFloat(max(cardCount, 1))
 
@@ -309,12 +308,12 @@ struct TarotDrawView: View {
             spacing = (availableWidth - totalCardWidth) / CGFloat(cardCount - 1)
         }
 
-        return (cardWidth, spacing, cardHeight)
+        return (cardWidth, spacing, cardHeight, availableWidth)
     }
 
     // MARK: - Animation Logic
 
-    private func getCardXOffset(index: Int, layout: (cardWidth: CGFloat, spacing: CGFloat, cardHeight: CGFloat)) -> CGFloat {
+    private func getCardXOffset(index: Int, layout: (cardWidth: CGFloat, spacing: CGFloat, cardHeight: CGFloat, availableWidth: CGFloat)) -> CGFloat {
         guard !drawnTasks.isEmpty else { return 0 }
         let mid = Double(drawnTasks.count - 1) / 2.0
         let i = Double(index)
@@ -336,7 +335,9 @@ struct TarotDrawView: View {
             }
 
         case .readyToSelect:
-            return CGFloat((i - mid) * layout.spacing)
+            let count = drawnTasks.count
+            let step = (layout.availableWidth - layout.cardWidth) / max(CGFloat(count - 1), 1)
+            return CGFloat((i - mid) * Double(step))
 
         case .revealing(let id):
             if drawnTasks[index].id == id {
@@ -349,7 +350,7 @@ struct TarotDrawView: View {
         }
     }
 
-    private func getCardYOffset(index: Int, layout: (cardWidth: CGFloat, spacing: CGFloat, cardHeight: CGFloat), containerHeight: CGFloat) -> CGFloat {
+    private func getCardYOffset(index: Int, layout: (cardWidth: CGFloat, spacing: CGFloat, cardHeight: CGFloat, availableWidth: CGFloat), containerHeight: CGFloat) -> CGFloat {
         guard !drawnTasks.isEmpty else { return 0 }
         let mid = Double(drawnTasks.count - 1) / 2.0
         let dist = abs(Double(index) - mid)
@@ -371,8 +372,8 @@ struct TarotDrawView: View {
             }
 
         case .readyToSelect:
-            // 牌稍微偏上，避免挤在屏幕正中间，上下空间更均衡
-            return -containerHeight * 0.06
+            let archOffset = CGFloat(dist * 12)
+            return -containerHeight * 0.02 - archOffset
 
         case .revealing(let id):
             if drawnTasks[index].id == id {
@@ -406,8 +407,7 @@ struct TarotDrawView: View {
             }
 
         case .readyToSelect:
-            // 增大扇形展开角度，让牌更分散更有层次感
-            return .degrees((Double(index) - mid) * 10.0)
+            return .degrees((Double(index) - mid) * 15.0)
 
         default:
             return .zero
