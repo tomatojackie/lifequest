@@ -36,7 +36,8 @@ final class ContextQuestEngine {
                 taskDescription: template.description,
                 xpReward: template.baseXP,
                 sourceTarotTaskID: nil,
-                categoryRaw: template.category.rawValue
+                categoryRaw: template.category.rawValue,
+                duration: TimeInterval(template.durationMinutes * 60)
             )
             // 这里可以扩展 ActiveTask 增加 category 字段，目前暂时没有
             // 如果需要显示图标，可能需要修改 ActiveTask 模型

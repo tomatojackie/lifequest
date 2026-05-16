@@ -170,7 +170,8 @@ class TaskFactory {
                     coverImageName: "book.cover",
                     currentPage: 120,
                     totalPages: 302
-                ))
+                )),
+                duration: 60 * 60
             ),
             IntegratedTask(
                 title: "Zone 2 Recovery Run",
@@ -191,7 +192,8 @@ class TaskFactory {
                     heartRateZone: "Zone 2",
                     pace: "6'00\"",
                     routeImageName: "map.route"
-                ))
+                )),
+                duration: 45 * 60
             )
         ]
     }

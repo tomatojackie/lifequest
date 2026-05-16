@@ -272,7 +272,8 @@ struct TarotResultView: View {
             title: task.title,
             taskDescription: task.description,
             xpReward: task.xp,
-            sourceTarotTaskID: task.id
+            sourceTarotTaskID: task.id,
+            duration: TimeInterval(task.durationMinutes * 60)
         )
         mainTask.userProgress = progress
         modelContext.insert(mainTask)

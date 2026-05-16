@@ -21,6 +21,7 @@ struct TarotTask: Identifiable, Hashable, TaskWeightable {
     let tarotSymbol: String   // 如 "The Sun", "The Hermit"
     let arcanaType: ArcanaType
     let baseWeight: Double
+    let durationMinutes: Int  // 任务预期时长（分钟）
     
     // TaskWeightable requirement
     var isSocial: Bool {
@@ -52,7 +53,8 @@ struct TarotTask: Identifiable, Hashable, TaskWeightable {
         sceneType: TaskSceneType,
         tarotSymbol: String,
         arcanaType: ArcanaType,
-        baseWeight: Double = 1.0
+        baseWeight: Double = 1.0,
+        durationMinutes: Int = 45
     ) {
         self.id = id
         self.title = title
@@ -63,6 +65,7 @@ struct TarotTask: Identifiable, Hashable, TaskWeightable {
         self.tarotSymbol = tarotSymbol
         self.arcanaType = arcanaType
         self.baseWeight = baseWeight
+        self.durationMinutes = durationMinutes
     }
     
     // MARK: - Mock Data
@@ -76,7 +79,8 @@ struct TarotTask: Identifiable, Hashable, TaskWeightable {
             sceneType: .outdoor,
             tarotSymbol: "The Sun",
             arcanaType: .major,
-            baseWeight: 1.0
+            baseWeight: 1.0,
+            durationMinutes: 45
         ),
         TarotTask(
             title: "Deep Reading",
@@ -86,7 +90,8 @@ struct TarotTask: Identifiable, Hashable, TaskWeightable {
             sceneType: .indoor,
             tarotSymbol: "The Hermit",
             arcanaType: .major,
-            baseWeight: 1.0
+            baseWeight: 1.0,
+            durationMinutes: 60
         ),
         TarotTask(
             title: "Social Gathering",
@@ -96,7 +101,8 @@ struct TarotTask: Identifiable, Hashable, TaskWeightable {
             sceneType: .neutral,
             tarotSymbol: "Three of Cups",
             arcanaType: .minor,
-            baseWeight: 1.0
+            baseWeight: 1.0,
+            durationMinutes: 60
         ),
         TarotTask(
             title: "Music Immersion",
@@ -106,7 +112,8 @@ struct TarotTask: Identifiable, Hashable, TaskWeightable {
             sceneType: .indoor,
             tarotSymbol: "The Star",
             arcanaType: .major,
-            baseWeight: 1.0
+            baseWeight: 1.0,
+            durationMinutes: 45
         )
     ]
 }
